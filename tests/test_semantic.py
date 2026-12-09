@@ -2,6 +2,12 @@
 import unittest
 
 from src.semantic.scope_manager import ScopeManager
+from src.symbol_table.symbol_table import (
+    Symbol,
+    Kind,
+    DataType,
+    SymbolTableError
+)
 
 
 class TestScopeManager(unittest.TestCase):
@@ -9,35 +15,60 @@ class TestScopeManager(unittest.TestCase):
     def setUp(self):
         self.manager = ScopeManager()
 
+    def create_symbol(self, name, data_type=DataType.INTEGER):
+        return Symbol(
+            name=name,
+            kind=Kind.VARIABLE,
+            data_type=data_type
+        )
+
     def test_global_variable_lookup(self):
-        self.manager.define("age", "Integer")
-        self.assertEqual(self.manager.lookup("age"), "Integer")
+        symbol = self.create_symbol("age")
+        self.manager.define(symbol)
+
+        result = self.manager.lookup("age")
+
+        self.assertIs(result, symbol)
 
     def test_local_variable_lookup(self):
         self.manager.enter_scope("calculate")
-        self.manager.define("salary", "Float")
-        self.assertEqual(self.manager.lookup("salary"), "Float")
+
+        symbol = self.create_symbol("salary", DataType.FLOAT)
+        self.manager.define(symbol)
+
+        self.assertIs(self.manager.lookup("salary"), symbol)
 
     def test_parent_scope_lookup(self):
-        self.manager.define("name", "String")
+        symbol = self.create_symbol("name", DataType.STRING)
+        self.manager.define(symbol)
+
         self.manager.enter_scope("calculate")
-        self.assertEqual(self.manager.lookup("name"), "String")
+
+        self.assertIs(self.manager.lookup("name"), symbol)
 
     def test_variable_shadowing(self):
-        self.manager.define("age", "Integer")
-        self.manager.enter_scope("calculate")
-        self.manager.define("age", "Float")
+        global_symbol = self.create_symbol("age")
+        self.manager.define(global_symbol)
 
-        self.assertEqual(self.manager.lookup("age"), "Float")
+        self.manager.enter_scope("calculate")
+
+        local_symbol = self.create_symbol("age", DataType.FLOAT)
+        self.manager.define(local_symbol)
+
+        self.assertIs(self.manager.lookup("age"), local_symbol)
 
         self.manager.exit_scope()
-        self.assertEqual(self.manager.lookup("age"), "Integer")
+
+        self.assertIs(self.manager.lookup("age"), global_symbol)
 
     def test_nested_scope_lookup(self):
-        self.manager.define("name", "String")
+        symbol = self.create_symbol("name", DataType.STRING)
+        self.manager.define(symbol)
+
         self.manager.enter_scope("function")
         self.manager.enter_scope("inner_block")
-        self.assertEqual(self.manager.lookup("name"), "String")
+
+        self.assertIs(self.manager.lookup("name"), symbol)
 
     def test_missing_variable(self):
         self.assertIsNone(self.manager.lookup("unknown"))
@@ -45,26 +76,37 @@ class TestScopeManager(unittest.TestCase):
     def test_scope_exit(self):
         self.manager.enter_scope("function")
         self.manager.exit_scope()
-        self.assertEqual(self.manager.current_scope().name, "global")
+
+        self.assertEqual(
+            self.manager.current_scope().name,
+            "global"
+        )
 
     def test_cannot_exit_global_scope(self):
         with self.assertRaises(RuntimeError):
             self.manager.exit_scope()
 
     def test_duplicate_declaration(self):
-        self.manager.define("age", "Integer")
+        self.manager.define(self.create_symbol("age"))
 
-        with self.assertRaises(ValueError):
-            self.manager.define("age", "Float")
+        with self.assertRaises(SymbolTableError):
+            self.manager.define(
+                self.create_symbol("age", DataType.FLOAT)
+            )
 
     def test_get_scope_symbols(self):
-        self.manager.define("age", "Integer")
-        self.manager.define("name", "String")
+        self.manager.define(self.create_symbol("age"))
+        self.manager.define(
+            self.create_symbol("name", DataType.STRING)
+        )
 
         symbols = self.manager.current_scope().get_symbols()
 
-        self.assertEqual(symbols["age"], "Integer")
-        self.assertEqual(symbols["name"], "String")
+        self.assertEqual(len(symbols), 2)
+        self.assertEqual(
+            [symbol.name for symbol in symbols],
+            ["age", "name"]
+        )
 
 
 if __name__ == "__main__":

@@ -1,32 +1,40 @@
 
+from src.symbol_table.symbol_table import (
+    Symbol,
+    SymbolTable,
+    SymbolTableError
+)
+
+
 class Scope:
     """
     Represents a single scope in the Zara programming language.
+    Each scope has its own symbol table and may have a parent scope.
     """
 
     def __init__(self, name="global", parent=None):
         self.name = name
         self.parent = parent
-        self.symbols = {}
+        self.symbol_table = SymbolTable()
 
-    def define(self, name, symbol):
-        """Add a symbol to the current scope."""
+    def define(self, symbol):
+        """Add a Symbol object to the current scope."""
+        if not isinstance(symbol, Symbol):
+            raise SymbolTableError("define() expects a Symbol object")
 
-        if name in self.symbols:
-            raise ValueError(
-                f"Variable '{name}' is already declared "
-                f"in scope '{self.name}'."
-            )
-
-        self.symbols[name] = symbol
+        symbol.scope = self.name
+        return self.symbol_table.insert(symbol)
 
     def lookup_local(self, name):
         """Search only the current scope."""
-        return self.symbols.get(name)
+        if self.symbol_table.contains(name):
+            return self.symbol_table.lookup(name)
+
+        return None
 
     def get_symbols(self):
         """Return all symbols declared in this scope."""
-        return self.symbols.copy()
+        return self.symbol_table.get_all()
 
 
 class ScopeManager:
@@ -56,9 +64,9 @@ class ScopeManager:
 
         return self.scope_stack.pop()
 
-    def define(self, name, symbol):
+    def define(self, symbol):
         """Define a symbol in the current scope."""
-        self.current_scope().define(name, symbol)
+        return self.current_scope().define(symbol)
 
     def lookup(self, name):
         """Search current scope, then parent scopes."""
