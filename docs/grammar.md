@@ -1,1 +1,206 @@
-# Zara Grammar (BNF/EBNF)
+# Zara Language Grammar Specification
+
+## 1. Overview
+Zara is a statically typed, imperative, and object-oriented programming language supporting primitive types (`int`, `float`, `string`), collection types (`array`, `stack`), standard control flow (`if-else`, `do-while`, `for`), subprograms, and single-inheritance classes.
+
+This document defines how Zara tokens may be arranged into valid programs using **Extended Backus-Naur Form (EBNF)**:
+* `=` defines a grammar rule.
+* `;` terminates a grammar rule.
+* `|` denotes alternatives (OR).
+* `{ ... }` denotes zero or more repetitions.
+* `[ ... ]` denotes optional elements (zero or one).
+* `( ... )` groups elements together.
+* `"..."` denotes exact terminal keywords or symbols.
+
+---
+
+## 2. Lexical Building Blocks
+This grammar treats tokens (defined in `src/tokens.py`) as atomic building blocks:
+* **Keywords:** `int`, `float`, `string`, `array`, `stack`, `void`, `if`, `else`, `do`, `while`, `for`, `func`, `return`, `class`, `extends`, `new`.
+* **Value & Name Tokens:** `ID` (identifiers), `INT_LIT`, `FLOAT_LIT`, `STRING_LIT`.
+* **Operators:** `=`, `*`, `/`, `-`, `>`, `==`.
+* **Delimiters:** `;`, `,`, `.`, `(`, `)`, `{`, `}`, `[`, `]`.
+
+---
+
+## 3. Program Structure
+A Zara program consists of zero or more top-level declarations (classes, subprograms, or global variables). Execution begins at `func void main()`.
+
+```ebnf
+program        = { class_decl | func_decl | var_decl } ;
+block          = "{" { statement } "}" ;
+```
+
+---
+
+## 4. Declarations
+All variables must be explicitly typed upon declaration. Primitives may be optionally initialized; arrays require a fixed integer size; stacks are dynamically sized.
+
+```ebnf
+var_decl       = primitive_decl | array_decl | stack_decl ;
+
+primitive_decl = primitive_type , ID , [ "=" , expression ] , ";" ;
+primitive_type = "int" | "float" | "string" ;
+
+array_decl     = "array" , ID , "[" , INT_LIT , "]" , ";" ;
+stack_decl     = "stack" , ID , ";" ;
+
+type           = primitive_type | "array" | "stack" | ID ;
+return_type    = type | "void" ;
+```
+
+---
+
+## 5. Expressions
+Zara supports six operators ordered from **lowest to highest precedence**. Parentheses `( )` may be used to override precedence.
+
+| Precedence | Operators | Description | Associativity |
+| :--- | :--- | :--- | :--- |
+| 1 (Lowest) | `=` | Assignment | Right-to-Left |
+| 2 | `==` | Equality Comparison | Left-to-Right |
+| 3 | `>` | Greater Than Comparison | Left-to-Right |
+| 4 | `-` | Subtraction | Left-to-Right |
+| 5 (Highest) | `*`, `/` | Multiplication, Division | Left-to-Right |
+
+```ebnf
+expression     = assignment ;
+assignment     = equality | ( target , "=" , assignment ) ;
+target         = ID , [ "[" , expression , "]" ] | ID , "." , ID ;
+
+equality       = relational , { "==" , relational } ;
+relational     = additive , { ">" , additive } ;
+additive       = multiplicative , { "-" , multiplicative } ;
+multiplicative = primary , { ( "*" | "/" ) , primary } ;
+
+primary        = INT_LIT 
+               | FLOAT_LIT 
+               | STRING_LIT 
+               | ID 
+               | array_access
+               | member_access
+               | func_call
+               | obj_creation
+               | "(" , expression , ")" ;
+
+array_access   = ID , "[" , expression , "]" ;
+member_access  = ID , "." , ID ;
+obj_creation   = "new" , ID , "(" , [ arg_list ] , ")" ;
+```
+
+---
+
+## 6. Statements
+Statements appear inside blocks and control execution flow.
+
+```ebnf
+statement      = var_decl
+               | expr_stmt
+               | if_stmt
+               | do_while_stmt
+               | for_stmt
+               | return_stmt
+               | block ;
+
+expr_stmt      = expression , ";" ;
+
+if_stmt        = "if" , "(" , expression , ")" , block , [ "else" , block ] ;
+
+do_while_stmt  = "do" , block , "while" , "(" , expression , ")" , ";" ;
+
+for_stmt       = "for" , "(" , ( primitive_decl | expr_stmt | ";" ) , 
+                 [ expression ] , ";" , [ expression ] , ")" , block ;
+
+return_stmt    = "return" , [ expression ] , ";" ;
+```
+
+---
+
+## 7. Subprograms
+Subprograms include standalone functions (at global scope) and methods (inside class bodies). Both use the `func` keyword.
+
+```ebnf
+func_decl      = "func" , return_type , ID , "(" , [ param_list ] , ")" , block ;
+param_list     = param , { "," , param } ;
+param          = type , ID ;
+
+func_call      = [ ID , "." ] , ID , "(" , [ arg_list ] , ")" ;
+arg_list       = expression , { "," , expression } ;
+```
+
+---
+
+## 8. Classes
+Zara supports single inheritance via the `extends` keyword. Classes contain field declarations and method declarations.
+
+```ebnf
+class_decl     = "class" , ID , [ "extends" , ID ] , "{" , { class_member } , "}" ;
+class_member   = var_decl | func_decl ;
+```
+
+---
+
+## 9. Example Programs
+
+### Snippet 1: Data Types, Subprograms, and Conditionals
+```text
+int globalLimit = 100;
+float discount = 0.15;
+string currency = "KES";
+array prices;
+stack history;
+
+func float applyDiscount(float amount, int count) {
+    float total = amount * count;
+    if (total > globalLimit) {
+        total = total - (total * discount);
+    }
+    return total;
+}
+
+func void main() {
+    prices = 250;
+    float finalBill = applyDiscount(prices, 2);
+}
+```
+
+### Snippet 2: Loops (`do-while` and `for`)
+```text
+func void runLoops() {
+    int counter = 5;
+    
+    do {
+        counter = counter - 1;
+    } while (counter > 0);
+
+    for (int i = 10; i > 0; i = i - 2) {
+        if (i == 4) {
+            counter = i;
+        }
+    }
+}
+```
+
+### Snippet 3: Classes, Inheritance, and Objects
+```text
+class Vehicle {
+    int speed = 60;
+    
+    func int travelTime(int distance) {
+        return distance / speed;
+    }
+}
+
+class SportsCar extends Vehicle {
+    int turboBoost = 2;
+
+    func int fastTravel(int distance) {
+        int boostedSpeed = speed * turboBoost;
+        return distance / boostedSpeed;
+    }
+}
+
+func void main() {
+    SportsCar car = new SportsCar();
+    int time = car.fastTravel(240);
+}
+```
