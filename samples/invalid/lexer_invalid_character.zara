@@ -1,0 +1,2 @@
+// Lexical error: '@' is not a valid Zara character
+int @count = 10;
