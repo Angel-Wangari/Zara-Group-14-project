@@ -1,6 +1,10 @@
 from typing import Any
+import math
 
-from symbol import DataType, Kind, RESERVED_WORDS, Symbol
+try:
+    from .symbol import DataType, Kind, RESERVED_WORDS, Symbol
+except ImportError:
+    from symbol import DataType, Kind, RESERVED_WORDS, Symbol
 
 
 # 3. SYMBOL TABLE ERROR
@@ -92,8 +96,13 @@ class SymbolTable:
     # VALIDATION & TYPE CHECKING HELPERS
 
     def _validate_declaration(self, symbol: Symbol) -> None:
-        if not symbol.name or not isinstance(symbol.name, str):
-            raise SymbolTableError("Symbol name must be a non-empty string")
+        if not isinstance(symbol.name, str) or not symbol.name:
+            raise SymbolTableError("Symbol name cannot be empty")
+
+        if not symbol.name.isidentifier():
+            raise SymbolTableError(
+                f"Invalid identifier '{symbol.name}'"
+            )
 
         if symbol.name in RESERVED_WORDS:
             raise SymbolTableError(
@@ -103,9 +112,22 @@ class SymbolTable:
         if not isinstance(symbol.kind, Kind):
             raise SymbolTableError("Invalid symbol kind")
 
-        if symbol.kind != Kind.CLASS and not isinstance(symbol.data_type, DataType):
+        if symbol.kind in (Kind.VARIABLE, Kind.PARAMETER) and symbol.data_type is None:
             raise SymbolTableError(
-                f"Symbol '{symbol.name}' requires a valid data type"
+                f"Symbol '{symbol.name}' requires a data type"
+            )
+
+        if symbol.kind in (Kind.FUNCTION, Kind.METHOD, Kind.CLASS) and symbol.value is not None:
+            raise SymbolTableError(
+                f"{symbol.kind.value} '{symbol.name}' cannot hold a value"
+            )
+
+        if symbol.kind == Kind.CLASS:
+            return
+
+        if not isinstance(symbol.data_type, DataType):
+            raise SymbolTableError(
+                f"Invalid data type for symbol '{symbol.name}'"
             )
 
         if symbol.data_type == DataType.ARRAY:
@@ -113,15 +135,15 @@ class SymbolTable:
                 raise SymbolTableError(
                     f"Array '{symbol.name}' requires a positive integer size"
                 )
-            if symbol.element_type is not None and not isinstance(symbol.element_type, DataType):
+            if not isinstance(symbol.element_type, DataType):
                 raise SymbolTableError(
-                    f"Array '{symbol.name}' has an invalid element type"
+                    f"Array '{symbol.name}' requires a valid element type"
                 )
 
         if symbol.data_type == DataType.STACK:
-            if symbol.element_type is not None and not isinstance(symbol.element_type, DataType):
+            if not isinstance(symbol.element_type, DataType):
                 raise SymbolTableError(
-                    f"Stack '{symbol.name}' has an invalid element type"
+                    f"Stack '{symbol.name}' requires a valid element type"
                 )
 
     def _check_value(self, symbol: Symbol, value: Any) -> Any:
@@ -136,7 +158,17 @@ class SymbolTable:
 
         if dtype == DataType.FLOAT:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
-                return float(value)
+                try:
+                    converted = float(value)
+                except (OverflowError, ValueError):
+                    raise SymbolTableError(
+                        f"Float value for '{symbol.name}' is too large to convert to float"
+                    )
+                if not math.isfinite(converted):
+                    raise SymbolTableError(
+                        f"Float value for '{symbol.name}' must be a finite float"
+                    )
+                return converted
             raise SymbolTableError(
                 f"Type mismatch for '{symbol.name}': expected float, got {type(value).__name__}"
             )
@@ -149,9 +181,9 @@ class SymbolTable:
             )
 
         if dtype == DataType.ARRAY:
-            if not isinstance(value, list):
+            if not isinstance(value, (list, tuple)):
                 raise SymbolTableError(
-                    f"Type mismatch for '{symbol.name}': expected list for array, got {type(value).__name__}"
+                    f"Array '{symbol.name}' expects a list or tuple, got {type(value).__name__}"
                 )
             if symbol.size is not None and len(value) != symbol.size:
                 raise SymbolTableError(
@@ -167,6 +199,16 @@ class SymbolTable:
             return list(value)
 
         if dtype == DataType.STACK:
+            if isinstance(value, (list, tuple)):
+                if symbol.element_type is None:
+                    return list(value)
+                temp_elem = Symbol(
+                    name=f"{symbol.name}[item]",
+                    kind=Kind.VARIABLE,
+                    data_type=symbol.element_type,
+                )
+                return [self._check_value(temp_elem, item) for item in value]
+
             if symbol.element_type is not None:
                 temp_elem = Symbol(
                     name=f"{symbol.name}[top]",
