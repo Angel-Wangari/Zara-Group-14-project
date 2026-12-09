@@ -11,11 +11,12 @@ class LexicalError(Exception):
 
 
 class Lexer:
-    def __init__(self, source: str):
+    def __init__(self, source: str, reporter=None):
         self.source = source
         self.position = 0
         self.line = 1
         self.column = 1
+        self.reporter = reporter
 
     def current_character(self):
         if self.position >= len(self.source):
@@ -44,7 +45,28 @@ class Lexer:
     def tokenize(self) -> list[Token]:
         tokens = []
         while self.current_character() is not None:
-            token = self._next_token()
+            try:
+                token = self._next_token()
+            except LexicalError as error:
+                if self.reporter is None:
+                    raise
+
+                try:
+                    from src.errors.error_reporter import ErrorPhase
+                    self.reporter.report(
+                        ErrorPhase.LEXICAL,
+                        str(error),
+                        self.line,
+                        self.column,
+                    )
+                except ImportError:
+                    pass
+
+                # Move beyond the malformed construct instead of looping forever.
+                if self.position < len(self.source):
+                    self.advance()
+                break
+
             if token is not None:
                 tokens.append(token)
 
@@ -118,6 +140,17 @@ class Lexer:
             return Token(single_character_tokens[current], current, line, column)
 
         invalid = self.advance()
+        if self.reporter is not None:
+            try:
+                from src.errors.error_reporter import ErrorPhase
+                self.reporter.report(
+                    ErrorPhase.LEXICAL,
+                    f"Invalid character {invalid!r}",
+                    line,
+                    column,
+                )
+            except ImportError:
+                pass
         return Token(TokenType.INVALID, invalid, line, column)
 
     def _skip_line_comment(self):
