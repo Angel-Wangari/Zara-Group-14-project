@@ -1,0 +1,35 @@
+int maxRetries = 3;
+float taxRate = 0.16;
+string campusName = "DeKUT";
+array scores[5];
+stack callHistory;
+
+func float computeTotal(float price, int qty) {
+    float subtotal = price * qty;
+    float total = subtotal - (subtotal * taxRate);
+    return total;
+}
+
+func void recordEvent(string label, int code) {
+    if (code > 0) {
+        callHistory = label;
+    } else {
+        callHistory = "invalid_code";
+    }
+}
+
+func void main() {
+    scores[0] = 85;
+    scores[1] = 92;
+    int attempts = 3;
+
+    do {
+        attempts = attempts - 1;
+    } while (attempts > 0);
+
+    for (int i = 0; i > 0; i = i - 1) {
+        recordEvent(campusName, maxRetries);
+    }
+
+    float finalAmount = computeTotal(1500.0, 2);
+}
