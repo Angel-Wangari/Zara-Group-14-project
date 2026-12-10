@@ -73,5 +73,15 @@ class TestLexerWhitespaceAndComments(unittest.TestCase):
                       [token.type for token in tokens])
 
 
+    def test_get_next_token_streams_tokens_and_eof(self):
+        lexer = Lexer("  int x = 10; // init")
+        self.assertEqual(lexer.getNextToken().type, TokenType.INT)
+        self.assertEqual(lexer.getNextToken().lexeme, "x")
+        self.assertEqual(lexer.getNextToken().type, TokenType.ASSIGN)
+        self.assertEqual(lexer.getNextToken().lexeme, "10")
+        self.assertEqual(lexer.getNextToken().type, TokenType.SEMICOLON)
+        self.assertEqual(lexer.getNextToken().type, TokenType.EOF)
+
+
 if __name__ == "__main__":
     unittest.main()

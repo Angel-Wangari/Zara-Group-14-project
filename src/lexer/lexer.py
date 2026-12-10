@@ -1,9 +1,13 @@
 # TODO: lexer.py
 
 try:
-    from .tokens import KEYWORDS, Token, TokenType
+    from .identifiers import match_identifier
+    from .literals import match_number, match_string
+    from .tokens import Token, TokenType
 except ImportError:
-    from tokens import KEYWORDS, Token, TokenType
+    from identifiers import match_identifier
+    from literals import match_number, match_string
+    from tokens import Token, TokenType
 
 
 class LexicalError(Exception):
@@ -41,6 +45,14 @@ class Lexer:
         if position >= len(self.source):
             return None
         return self.source[position]
+
+    def getNextToken(self) -> Token:
+        """Return the next non-whitespace/non-comment Token, or EOF."""
+        while self.current_character() is not None:
+            token = self._next_token()
+            if token is not None:
+                return token
+        return Token(TokenType.EOF, "", self.line, self.column)
 
     def tokenize(self) -> list[Token]:
         tokens = []
@@ -178,57 +190,38 @@ class Lexer:
             f"Unterminated block comment starting at line {start_line}, column {start_column}"
         )
 
-    def _read_string(self, line: int, column: int):
-        start = self.position
-        self.advance()  # Opening quote
-
-        while self.current_character() is not None:
-            if self.current_character() == "\\":
-                self.advance()
-                if self.current_character() is not None:
-                    self.advance()
-                continue
-
-            if self.current_character() == '"':
-                self.advance()
-                lexeme = self.source[start:self.position]
-                return Token(TokenType.STRING_LIT, lexeme, line, column)
-
-            if self.current_character() == "\n":
-                raise LexicalError(
-                    f"Unterminated string literal at line {line}, column {column}"
-                )
-
+    def _advance_by(self, count: int):
+        for _ in range(count):
             self.advance()
 
-        raise LexicalError(
-            f"Unterminated string literal at line {line}, column {column}"
-        )
+    def _read_string(self, line: int, column: int):
+        lexeme = match_string(self.source, self.position)
+        if lexeme is None:
+            raise LexicalError(
+                f"Unterminated string literal at line {line}, column {column}"
+            )
+        self._advance_by(len(lexeme))
+        return Token(TokenType.STRING_LIT, lexeme, line, column)
 
     def _read_identifier(self, line: int, column: int):
-        start = self.position
-        while self.current_character() is not None:
-            character = self.current_character()
-            if not (character.isalnum() or character == "_"):
-                break
-            self.advance()
-
-        lexeme = self.source[start:self.position]
-        token_type = KEYWORDS.get(lexeme, TokenType.IDENTIFIER)
+        matched = match_identifier(self.source, self.position)
+        token_type, lexeme = matched
+        self._advance_by(len(lexeme))
         return Token(token_type, lexeme, line, column)
 
     def _read_number(self, line: int, column: int):
-        start = self.position
-
-        while self.current_character() is not None and self.current_character().isdigit():
-            self.advance()
-
-        if self.current_character() == "." and self.peek() is not None and self.peek().isdigit():
-            self.advance()
-            while self.current_character() is not None and self.current_character().isdigit():
-                self.advance()
-            lexeme = self.source[start:self.position]
-            return Token(TokenType.FLOAT_LIT, lexeme, line, column)
-
-        lexeme = self.source[start:self.position]
-        return Token(TokenType.INT_LIT, lexeme, line, column)
+        matched = match_number(self.source, self.position)
+        token_type, lexeme, is_valid = matched
+        self._advance_by(len(lexeme))
+        if not is_valid and self.reporter is not None:
+            try:
+                from src.errors.error_reporter import ErrorPhase
+                self.reporter.report(
+                    ErrorPhase.LEXICAL,
+                    f"Malformed number literal {lexeme!r}",
+                    line,
+                    column,
+                )
+            except ImportError:
+                pass
+        return Token(token_type, lexeme, line, column)
