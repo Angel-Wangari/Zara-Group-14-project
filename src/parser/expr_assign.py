@@ -80,8 +80,13 @@ class ExprAssignParser:
         raise ParseError(message, tok)
 
     def parse_assignment(self, consume_semicolon: bool = True) -> AssignStmt:
-        ident_tok = self.expect(TokenType.IDENTIFIER, "Expected variable name on left-hand side of assignment")
-        target: Union[VariableExpr, IndexExpr] = VariableExpr(name=ident_tok.lexeme, token=ident_tok)
+        ident_tok = self.expect(
+            TokenType.IDENTIFIER,
+            "Expected variable name on left-hand side of assignment",
+        )
+        target: Union[VariableExpr, IndexExpr] = VariableExpr(
+            name=ident_tok.lexeme, token=ident_tok
+        )
 
         while self.match(TokenType.LBRACKET):
             index_expr = self.parse_expression()
@@ -100,7 +105,6 @@ class ExprAssignParser:
         return self.parse_logic()
 
     def parse_logic(self) -> Expr:
-        # Hook for logical operators when added to TokenType; delegates to relational layer.
         return self.parse_relational()
 
     def parse_relational(self) -> Expr:
@@ -170,4 +174,6 @@ class ExprAssignParser:
             self.expect(TokenType.RPAREN, "Expected ')' after parenthesized expression")
             return inner
 
-        raise ParseError(f"Unexpected token {tok.type.name} ({tok.lexeme!r}) in expression", tok)
+        raise ParseError(
+            f"Unexpected token {tok.type.name} ({tok.lexeme!r}) in expression", tok
+        )
