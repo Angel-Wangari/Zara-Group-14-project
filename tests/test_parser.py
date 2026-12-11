@@ -1,1 +1,158 @@
-# TODO: test_parser.py
+import unittest
+
+from lexer.lexer import Lexer
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    Block,
+    CallExpr,
+    ClassDecl,
+    ExprStmt,
+    IndexExpr,
+    MemberExpr,
+    NewExpr,
+    Program,
+    ReturnStmt,
+    VarDecl,
+)
+from parser.expr_assign import ParseError
+from parser.recursive_descent import Parser
+
+
+def make_parser(code: str) -> Parser:
+    return Parser(Lexer(code).tokenize())
+
+
+def parse_program(code: str):
+    parser = make_parser(code)
+    return parser.parse(), parser
+
+
+def parse_block(code: str) -> Block:
+    return make_parser(code).parse_block()
+
+
+class TestDeclarations(unittest.TestCase):
+    def test_primitive_declarations(self):
+        program, parser = parse_program('int x = 5; float f = 1.5; string s = "hi";')
+        self.assertEqual(parser.errors, [])
+        self.assertIsInstance(program, Program)
+        self.assertEqual(len(program.declarations), 3)
+        self.assertTrue(all(isinstance(d, VarDecl) for d in program.declarations))
+        self.assertEqual(program.declarations[0].name.lexeme, "x")
+        self.assertEqual(program.declarations[0].initializer.value, 5)
+
+    def test_declaration_without_initializer(self):
+        program, parser = parse_program("int x;")
+        self.assertEqual(parser.errors, [])
+        self.assertIsNone(program.declarations[0].initializer)
+
+    def test_array_with_size(self):
+        program, parser = parse_program("array a[10];")
+        self.assertEqual(parser.errors, [])
+        self.assertEqual(program.declarations[0].array_size.value, 10)
+
+    def test_array_and_stack_without_size(self):
+        program, parser = parse_program("array prices; stack history;")
+        self.assertEqual(parser.errors, [])
+        self.assertEqual(len(program.declarations), 2)
+
+    def test_object_declaration(self):
+        program, parser = parse_program("Car c = new Car(1, 2);")
+        self.assertEqual(parser.errors, [])
+        decl = program.declarations[0]
+        self.assertEqual(decl.var_type.lexeme, "Car")
+        self.assertIsInstance(decl.initializer, NewExpr)
+        self.assertEqual(len(decl.initializer.arguments), 2)
+
+
+class TestClasses(unittest.TestCase):
+    def test_class_with_inheritance(self):
+        program, parser = parse_program("class B extends A { int speed = 60; }")
+        self.assertEqual(parser.errors, [])
+        cls = program.declarations[0]
+        self.assertIsInstance(cls, ClassDecl)
+        self.assertEqual(cls.name.lexeme, "B")
+        self.assertEqual(cls.parent.lexeme, "A")
+        self.assertEqual(len(cls.members), 1)
+
+    def test_class_without_parent(self):
+        program, parser = parse_program("class A { int x; string y; }")
+        self.assertEqual(parser.errors, [])
+        self.assertIsNone(program.declarations[0].parent)
+        self.assertEqual(len(program.declarations[0].members), 2)
+
+
+class TestStatements(unittest.TestCase):
+    def test_assignment(self):
+        block = parse_block("{ x = 1 - 2 * 3; }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, AssignStmt)
+        self.assertIsInstance(stmt.value, BinaryExpr)
+        self.assertEqual(stmt.value.operator.lexeme, "-")
+        self.assertEqual(stmt.value.right.operator.lexeme, "*")
+
+    def test_index_assignment(self):
+        stmt = parse_block("{ a[0] = 4; }").statements[0]
+        self.assertIsInstance(stmt, AssignStmt)
+        self.assertIsInstance(stmt.target, IndexExpr)
+
+    def test_member_assignment(self):
+        stmt = parse_block("{ car.speed = 80; }").statements[0]
+        self.assertIsInstance(stmt, AssignStmt)
+        self.assertIsInstance(stmt.target, MemberExpr)
+
+    def test_function_call_statement(self):
+        stmt = parse_block("{ print(1, 2); }").statements[0]
+        self.assertIsInstance(stmt, ExprStmt)
+        self.assertIsInstance(stmt.expression, CallExpr)
+        self.assertEqual(len(stmt.expression.arguments), 2)
+
+    def test_method_call(self):
+        stmt = parse_block("{ int t = car.fastTravel(240); }").statements[0]
+        self.assertIsInstance(stmt, VarDecl)
+        call = stmt.initializer
+        self.assertIsInstance(call, CallExpr)
+        self.assertIsInstance(call.callee, MemberExpr)
+
+    def test_return(self):
+        block = parse_block("{ return 1; return; }")
+        self.assertIsInstance(block.statements[0], ReturnStmt)
+        self.assertIsNotNone(block.statements[0].value)
+        self.assertIsNone(block.statements[1].value)
+
+    def test_nested_block(self):
+        block = parse_block("{ { int x = 1; } }")
+        self.assertIsInstance(block.statements[0], Block)
+
+
+class TestErrors(unittest.TestCase):
+    def test_missing_semicolon(self):
+        with self.assertRaises(ParseError):
+            parse_block("{ x = 5 }")
+
+    def test_missing_closing_brace(self):
+        with self.assertRaises(ParseError):
+            parse_block("{ x = 5;")
+
+    def test_invalid_assignment_target(self):
+        with self.assertRaises(ParseError):
+            parse_block("{ 5 = x; }")
+
+    def test_missing_variable_name(self):
+        _, parser = parse_program("int = 5;")
+        self.assertEqual(len(parser.errors), 1)
+
+    def test_top_level_garbage(self):
+        _, parser = parse_program("= 5;")
+        self.assertEqual(len(parser.errors), 1)
+
+    def test_recovery_continues_after_error(self):
+        program, parser = parse_program("int = 5; int y = 2;")
+        self.assertEqual(len(parser.errors), 1)
+        self.assertEqual(len(program.declarations), 1)
+        self.assertEqual(program.declarations[0].name.lexeme, "y")
+
+
+if __name__ == "__main__":
+    unittest.main()

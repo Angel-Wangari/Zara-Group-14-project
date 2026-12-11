@@ -1,7 +1,15 @@
-from dataclasses import dataclass
 from typing import List, Optional, Union
 
 from lexer.tokens import Token, TokenType
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    IndexExpr,
+    LiteralExpr,
+    Node,
+    UnaryExpr,
+    VariableExpr,
+)
 
 
 class ParseError(Exception):
@@ -11,47 +19,7 @@ class ParseError(Exception):
         super().__init__(f"{message}{loc}")
 
 
-@dataclass
-class LiteralExpr:
-    value: Union[int, float, str]
-    token: Token
-
-
-@dataclass
-class VariableExpr:
-    name: str
-    token: Token
-
-
-@dataclass
-class IndexExpr:
-    target: "Expr"
-    index: "Expr"
-    token: Token
-
-
-@dataclass
-class UnaryExpr:
-    operator: Token
-    operand: "Expr"
-
-
-@dataclass
-class BinaryExpr:
-    left: "Expr"
-    operator: Token
-    right: "Expr"
-
-
-@dataclass
-class AssignStmt:
-    target: Union[VariableExpr, IndexExpr]
-    value: "Expr"
-    token: Token
-
-
-Expr = Union[LiteralExpr, VariableExpr, IndexExpr, UnaryExpr, BinaryExpr]
-
+Expr = Node
 
 class ExprAssignParser:
     """Recursive descent parser for Zara expressions, relational checks, and assignments."""

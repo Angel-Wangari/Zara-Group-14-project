@@ -1,1 +1,257 @@
-# TODO: recursive_descent.py
+from typing import List, Optional
+
+from lexer.tokens import Token, TokenType
+from parser.ast_nodes import (
+    AssignStmt,
+    Block,
+    CallExpr,
+    ClassDecl,
+    ExprStmt,
+    IndexExpr,
+    LiteralExpr,
+    MemberExpr,
+    NewExpr,
+    Node,
+    Program,
+    ReturnStmt,
+    VarDecl,
+    VariableExpr,
+)
+from parser.expr_assign import ExprAssignParser, ParseError
+
+TYPE_TOKENS = (
+    TokenType.INT,
+    TokenType.INTEGER,
+    TokenType.FLOAT,
+    TokenType.STRING,
+    TokenType.ARRAY,
+    TokenType.STACK,
+)
+
+
+class Parser(ExprAssignParser):
+    """Core recursive descent parser for Zara.
+
+    Inherits self.tokens, self.pos, current(), match(), expect() and the
+    expression levels (parse_expression ... parse_unary) from ExprAssignParser.
+    """
+
+    def __init__(self, tokens: List[Token]):
+        super().__init__(tokens)
+        self.errors: List[ParseError] = []
+
+    # ---------- Token helpers ----------
+    def is_at_end(self) -> bool:
+        return self.current().type == TokenType.EOF
+
+    def check(self, *types: TokenType) -> bool:
+        return self.current().type in types
+
+    def peek(self, offset: int = 1) -> Token:
+        index = min(self.pos + offset, len(self.tokens) - 1)
+        return self.tokens[index]
+
+    def advance(self) -> Token:
+        tok = self.current()
+        if not self.is_at_end():
+            self.pos += 1
+        return tok
+
+    # ---------- Entry point ----------
+    def parse(self) -> Program:
+        program = Program()
+        while not self.is_at_end():
+            try:
+                program.declarations.append(self.parse_declaration())
+            except ParseError as error:
+                self.errors.append(error)
+                self.synchronize()
+        return program
+
+    def synchronize(self) -> None:
+        """Placeholder panic-mode recovery (Angel replaces this)."""
+        while not self.is_at_end():
+            if self.advance().type in (TokenType.SEMICOLON, TokenType.RBRACE):
+                return
+
+    # ---------- Declarations ----------
+    def parse_declaration(self) -> Node:
+        if self.check(TokenType.CLASS):
+            return self.parse_class()
+        if self.check(TokenType.FUNC):
+            return self.parse_function()
+        if self.is_var_decl_start():
+            return self.parse_var_decl()
+        raise ParseError(
+            f"Unexpected token {self.current().lexeme!r} at top level", self.current()
+        )
+
+    def is_var_decl_start(self) -> bool:
+        if self.check(*TYPE_TOKENS):
+            return True
+        # Class-typed variable: ClassName varName
+        return self.check(TokenType.IDENTIFIER) and self.peek().type == TokenType.IDENTIFIER
+
+    def parse_type(self) -> Token:
+        if self.check(*TYPE_TOKENS, TokenType.IDENTIFIER):
+            return self.advance()
+        raise ParseError("Expected a type name", self.current())
+
+    def parse_var_decl(self, consume_semicolon: bool = True) -> VarDecl:
+        var_type = self.parse_type()
+        name = self.expect(TokenType.IDENTIFIER, "Expected variable name")
+
+        array_size = None
+        if var_type.type == TokenType.ARRAY and self.match(TokenType.LBRACKET):
+            array_size = self.parse_expression()
+            self.expect(TokenType.RBRACKET, "Expected ']' after array size")
+
+        initializer = None
+        if self.match(TokenType.ASSIGN):
+            initializer = self.parse_expression()
+
+        if consume_semicolon:
+            self.expect(TokenType.SEMICOLON, "Expected ';' after variable declaration")
+        return VarDecl(var_type, name, initializer, array_size)
+
+    def parse_class(self) -> ClassDecl:
+        self.expect(TokenType.CLASS, "Expected 'class'")
+        name = self.expect(TokenType.IDENTIFIER, "Expected class name")
+        parent = None
+        if self.match(TokenType.EXTENDS):
+            parent = self.expect(TokenType.IDENTIFIER, "Expected parent class name")
+        self.expect(TokenType.LBRACE, "Expected '{' before class body")
+
+        members: List[Node] = []
+        while not self.check(TokenType.RBRACE) and not self.is_at_end():
+            if self.check(TokenType.FUNC):
+                members.append(self.parse_function())
+            elif self.is_var_decl_start():
+                members.append(self.parse_var_decl())
+            else:
+                raise ParseError("Expected field or method in class body", self.current())
+
+        self.expect(TokenType.RBRACE, "Expected '}' after class body")
+        return ClassDecl(name, parent, members)
+
+    # ---------- Hooks written by teammates (replace the bodies) ----------
+    def parse_function(self) -> Node:
+        raise NotImplementedError("parse_function: Angel")
+
+    def parse_if_statement(self) -> Node:
+        raise NotImplementedError("parse_if_statement: Ykw")
+
+    def parse_for_loop(self) -> Node:
+        raise NotImplementedError("parse_for_loop: Ykw")
+
+    def parse_do_while_loop(self) -> Node:
+        raise NotImplementedError("parse_do_while_loop: Ykw")
+
+    # ---------- Statements ----------
+    def parse_block(self) -> Block:
+        self.expect(TokenType.LBRACE, "Expected '{'")
+        statements: List[Node] = []
+        while not self.check(TokenType.RBRACE) and not self.is_at_end():
+            statements.append(self.parse_statement())
+        self.expect(TokenType.RBRACE, "Expected '}'")
+        return Block(statements)
+
+    def parse_statement(self) -> Node:
+        if self.is_var_decl_start():
+            return self.parse_var_decl()
+        if self.check(TokenType.IF):
+            return self.parse_if_statement()
+        if self.check(TokenType.FOR):
+            return self.parse_for_loop()
+        if self.check(TokenType.DO):
+            return self.parse_do_while_loop()
+        if self.check(TokenType.RETURN):
+            return self.parse_return()
+        if self.check(TokenType.LBRACE):
+            return self.parse_block()
+        return self.parse_assign_or_expr(consume_semicolon=True)
+
+    def parse_return(self) -> ReturnStmt:
+        tok = self.expect(TokenType.RETURN, "Expected 'return'")
+        value = None
+        if not self.check(TokenType.SEMICOLON):
+            value = self.parse_expression()
+        self.expect(TokenType.SEMICOLON, "Expected ';' after return")
+        return ReturnStmt(value, tok)
+
+    def parse_assign_or_expr(self, consume_semicolon: bool = True) -> Node:
+        """Parses `target = expr` or a plain expression statement.
+        Use consume_semicolon=False inside for-loop headers."""
+        expr = self.parse_expression()
+        if self.check(TokenType.ASSIGN):
+            assign_tok = self.advance()
+            if not isinstance(expr, (VariableExpr, IndexExpr, MemberExpr)):
+                raise ParseError("Invalid assignment target", assign_tok)
+            value = self.parse_expression()
+            node: Node = AssignStmt(target=expr, value=value, token=assign_tok)
+        else:
+            node = ExprStmt(expr)
+        if consume_semicolon:
+            self.expect(TokenType.SEMICOLON, "Expected ';' after statement")
+        return node
+
+    # ---------- Expression overrides (calls, members, new) ----------
+    def parse_primary(self) -> Node:
+        expr = self.parse_atom()
+        while True:
+            if self.check(TokenType.LBRACKET):
+                tok = self.advance()
+                index = self.parse_expression()
+                self.expect(TokenType.RBRACKET, "Expected ']' after index expression")
+                expr = IndexExpr(target=expr, index=index, token=tok)
+            elif self.match(TokenType.DOT):
+                member = self.expect(TokenType.IDENTIFIER, "Expected member name after '.'")
+                expr = MemberExpr(obj=expr, member=member)
+            elif self.check(TokenType.LPAREN):
+                tok = self.advance()
+                args = self.parse_arguments()
+                self.expect(TokenType.RPAREN, "Expected ')' after arguments")
+                expr = CallExpr(callee=expr, arguments=args, token=tok)
+            else:
+                return expr
+
+    def parse_atom(self) -> Node:
+        tok = self.current()
+
+        if tok.type == TokenType.INT_LIT:
+            self.advance()
+            return LiteralExpr(value=int(tok.lexeme), token=tok)
+        if tok.type == TokenType.FLOAT_LIT:
+            self.advance()
+            return LiteralExpr(value=float(tok.lexeme), token=tok)
+        if tok.type == TokenType.STRING_LIT:
+            self.advance()
+            return LiteralExpr(value=tok.lexeme[1:-1], token=tok)
+        if tok.type == TokenType.IDENTIFIER:
+            self.advance()
+            return VariableExpr(name=tok.lexeme, token=tok)
+        if tok.type == TokenType.NEW:
+            self.advance()
+            class_name = self.expect(TokenType.IDENTIFIER, "Expected class name after 'new'")
+            self.expect(TokenType.LPAREN, "Expected '(' after class name")
+            args = self.parse_arguments()
+            self.expect(TokenType.RPAREN, "Expected ')' after arguments")
+            return NewExpr(class_name=class_name, arguments=args)
+        if tok.type == TokenType.LPAREN:
+            self.advance()
+            inner = self.parse_expression()
+            self.expect(TokenType.RPAREN, "Expected ')' after expression")
+            return inner
+
+        raise ParseError(
+            f"Unexpected token {tok.type.name} ({tok.lexeme!r}) in expression", tok
+        )
+
+    def parse_arguments(self) -> List[Node]:
+        args: List[Node] = []
+        if self.check(TokenType.RPAREN):
+            return args
+        args.append(self.parse_expression())
+        while self.match(TokenType.COMMA):
+            args.append(self.parse_expression())
+        return args
