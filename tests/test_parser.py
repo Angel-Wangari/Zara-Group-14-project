@@ -9,6 +9,7 @@ from parser.ast_nodes import (
     ClassDecl,
     ExprStmt,
     IndexExpr,
+    IfStmt,
     MemberExpr,
     NewExpr,
     Program,
@@ -84,6 +85,23 @@ class TestClasses(unittest.TestCase):
 
 
 class TestStatements(unittest.TestCase):
+    def test_if_statement(self):
+        block = parse_block("{ if (x == 1) { y = 2; } }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, IfStmt)
+        self.assertIsInstance(stmt.condition, BinaryExpr)
+        self.assertEqual(stmt.condition.operator.lexeme, "==")
+        self.assertIsInstance(stmt.then_block, Block)
+        self.assertIsNone(stmt.else_block)
+
+    def test_if_else_statement(self):
+        block = parse_block("{ if (x > 0) { y = 1; } else { y = 2; } }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, IfStmt)
+        self.assertIsInstance(stmt.else_block, Block)
+        self.assertEqual(len(stmt.then_block.statements), 1)
+        self.assertEqual(len(stmt.else_block.statements), 1)
+
     def test_assignment(self):
         block = parse_block("{ x = 1 - 2 * 3; }")
         stmt = block.statements[0]

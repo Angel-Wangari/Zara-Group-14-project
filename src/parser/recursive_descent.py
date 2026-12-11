@@ -8,6 +8,7 @@ from parser.ast_nodes import (
     ClassDecl,
     ExprStmt,
     IndexExpr,
+    IfStmt,
     LiteralExpr,
     MemberExpr,
     NewExpr,
@@ -139,7 +140,22 @@ class Parser(ExprAssignParser):
         raise NotImplementedError("parse_function: Angel")
 
     def parse_if_statement(self) -> Node:
-        raise NotImplementedError("parse_if_statement: Ykw")
+        token = self.expect(TokenType.IF, "Expected 'if'")
+        self.expect(TokenType.LPAREN, "Expected '(' after 'if'")
+        condition = self.parse_expression()
+        self.expect(TokenType.RPAREN, "Expected ')' after if condition")
+        then_block = self.parse_block()
+
+        else_block = None
+        if self.match(TokenType.ELSE):
+            else_block = self.parse_block()
+
+        return IfStmt(
+            condition=condition,
+            then_block=then_block,
+            else_block=else_block,
+            token=token,
+        )
 
     def parse_for_loop(self) -> Node:
         raise NotImplementedError("parse_for_loop: Ykw")
