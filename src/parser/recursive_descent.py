@@ -7,6 +7,7 @@ from parser.ast_nodes import (
     CallExpr,
     ClassDecl,
     ExprStmt,
+    ForStmt,
     IndexExpr,
     IfStmt,
     LiteralExpr,
@@ -158,7 +159,35 @@ class Parser(ExprAssignParser):
         )
 
     def parse_for_loop(self) -> Node:
-        raise NotImplementedError("parse_for_loop: Ykw")
+        token = self.expect(TokenType.FOR, "Expected 'for'")
+        self.expect(TokenType.LPAREN, "Expected '(' after 'for'")
+
+        init = None
+        if not self.check(TokenType.SEMICOLON):
+            if self.is_var_decl_start():
+                init = self.parse_var_decl(consume_semicolon=False)
+            else:
+                init = self.parse_assign_or_expr(consume_semicolon=False)
+        self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop initialization")
+
+        condition = None
+        if not self.check(TokenType.SEMICOLON):
+            condition = self.parse_expression()
+        self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop condition")
+
+        update = None
+        if not self.check(TokenType.RPAREN):
+            update = self.parse_assign_or_expr(consume_semicolon=False)
+        self.expect(TokenType.RPAREN, "Expected ')' after for-loop update")
+
+        body = self.parse_block()
+        return ForStmt(
+            init=init,
+            condition=condition,
+            update=update,
+            body=body,
+            token=token,
+        )
 
     def parse_do_while_loop(self) -> Node:
         raise NotImplementedError("parse_do_while_loop: Ykw")

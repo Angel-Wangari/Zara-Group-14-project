@@ -8,6 +8,7 @@ from parser.ast_nodes import (
     CallExpr,
     ClassDecl,
     ExprStmt,
+    ForStmt,
     IndexExpr,
     IfStmt,
     MemberExpr,
@@ -85,6 +86,31 @@ class TestClasses(unittest.TestCase):
 
 
 class TestStatements(unittest.TestCase):
+    def test_for_loop(self):
+        block = parse_block("{ for (int i = 0; i > 1.5; i = i - 1) { y = i; } }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, ForStmt)
+        self.assertIsInstance(stmt.init, VarDecl)
+        self.assertIsInstance(stmt.condition, BinaryExpr)
+        self.assertEqual(stmt.condition.operator.lexeme, ">")
+        self.assertIsInstance(stmt.update, AssignStmt)
+        self.assertIsInstance(stmt.body, Block)
+        self.assertEqual(len(stmt.body.statements), 1)
+
+    def test_empty_for_loop_parts(self):
+        block = parse_block("{ for ( ; ; ) { x = 1; } }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, ForStmt)
+        self.assertIsNone(stmt.init)
+        self.assertIsNone(stmt.condition)
+        self.assertIsNone(stmt.update)
+
+    def test_for_loop_expression_init_and_update(self):
+        block = parse_block("{ for (x = 0; x > 3; x = x - 1) { } }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt.init, AssignStmt)
+        self.assertIsInstance(stmt.update, AssignStmt)
+
     def test_if_statement(self):
         block = parse_block("{ if (x == 1) { y = 2; } }")
         stmt = block.statements[0]
