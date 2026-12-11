@@ -1,34 +1,40 @@
-DATA_TYPES = {
-    "int": "INT",
-    "float": "FLOAT",
-    "string": "STRING",
-    "array": "ARRAY",
-    "stack": "STACK",
-    "void": "VOID",
+try:
+    from .tokens import TokenType
+except ImportError:
+    from tokens import TokenType
+
+DATA_TYPES: dict[str, TokenType] = {
+    "int": TokenType.INT,
+    "integer": TokenType.INTEGER,
+    "float": TokenType.FLOAT,
+    "string": TokenType.STRING,
+    "array": TokenType.ARRAY,
+    "stack": TokenType.STACK,
+    "void": TokenType.VOID,
 }
 
-DOUBLE_CHAR_OPS = {
-    "==": "EQ",
+DOUBLE_CHAR_OPS: dict[str, TokenType] = {
+    "==": TokenType.EQUAL_EQUAL,
 }
 
-SINGLE_CHAR_OPS = {
-    "=": "ASSIGN",
-    "*": "STAR",
-    "/": "SLASH",
-    "-": "MINUS",
-    ">": "GT",
+SINGLE_CHAR_OPS: dict[str, TokenType] = {
+    "=": TokenType.ASSIGN,
+    "*": TokenType.STAR,
+    "/": TokenType.SLASH,
+    "-": TokenType.MINUS,
+    ">": TokenType.GREATER,
 }
 
-DELIMITERS = {
-    ";": "SEMICOLON",
-    ",": "COMMA",
-    ".": "DOT",
-    "(": "LPAREN",
-    ")": "RPAREN",
-    "{": "LBRACE",
-    "}": "RBRACE",
-    "[": "LBRACKET",
-    "]": "RBRACKET",
+DELIMITERS: dict[str, TokenType] = {
+    ";": TokenType.SEMICOLON,
+    ",": TokenType.COMMA,
+    ".": TokenType.DOT,
+    "(": TokenType.LPAREN,
+    ")": TokenType.RPAREN,
+    "{": TokenType.LBRACE,
+    "}": TokenType.RBRACE,
+    "[": TokenType.LBRACKET,
+    "]": TokenType.RBRACKET,
 }
 
 
@@ -54,34 +60,5 @@ def match_delimiter(source: str, pos: int):
 
 
 def match_data_type(word: str):
-    """Return token name if word is a Zara data/return type, otherwise None."""
+    """Return TokenType if word is a Zara data/return type, otherwise None."""
     return DATA_TYPES.get(word)
-
-
-if __name__ == "__main__":
-    sample = "array stack == = * / - > ; , . ( ) { } [ ]"
-    i = 0
-    while i < len(sample):
-        if sample[i].isspace():
-            i += 1
-            continue
-        op = match_operator(sample, i)
-        if op:
-            lexeme, tok, step = op
-            print(f"OP:    {lexeme!r} -> {tok}")
-            i += step
-            continue
-        delim = match_delimiter(sample, i)
-        if delim:
-            lexeme, tok, step = delim
-            print(f"DELIM: {lexeme!r} -> {tok}")
-            i += step
-            continue
-        j = i
-        while j < len(sample) and (sample[j].isalnum() or sample[j] == "_"):
-            j += 1
-        word = sample[i:j]
-        dtype = match_data_type(word)
-        if dtype:
-            print(f"TYPE:  {word!r} -> {dtype}")
-        i = j
