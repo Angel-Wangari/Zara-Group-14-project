@@ -1,7 +1,7 @@
 import unittest
 
-from symbol import DataType, Kind, Symbol
-from symbol_table import SymbolTable, SymbolTableError
+from src.symbol_table.symbol import DataType, Kind, Symbol
+from src.symbol_table.symbol_table import SymbolTable, SymbolTableError
 
 
 def build_sample_table():
@@ -196,6 +196,84 @@ class TestSymbolTable(unittest.TestCase):
         self.assertEqual(table.lookup("scores").type_label(), "array<integer>[5]")
         self.assertEqual(table.lookup("getName").kind, Kind.METHOD)
         self.assertEqual(table.lookup("a").scope, "add")
+
+    def test_16_insert_rejects_non_symbol_object(self):
+        with self.assertRaisesRegex(SymbolTableError, "expects a Symbol"):
+            self.table.insert("count")
+
+    def test_17_insert_rejects_empty_and_invalid_names(self):
+        with self.assertRaisesRegex(SymbolTableError, "cannot be empty"):
+            self.table.insert(Symbol("", Kind.VARIABLE, DataType.INTEGER))
+
+        with self.assertRaisesRegex(SymbolTableError, "Invalid identifier"):
+            self.table.insert(Symbol("123count", Kind.VARIABLE, DataType.INTEGER))
+
+    def test_18_insert_rejects_variable_without_type(self):
+        with self.assertRaisesRegex(SymbolTableError, "requires a data type"):
+            self.table.insert(Symbol("count", Kind.VARIABLE))
+
+    def test_19_insert_rejects_invalid_array_declaration(self):
+        cases = (
+            Symbol("a", Kind.VARIABLE, DataType.ARRAY, value=[1], size=0, element_type=DataType.INTEGER),
+            Symbol("b", Kind.VARIABLE, DataType.ARRAY, value=[1], size=1),
+        )
+        for symbol in cases:
+            with self.subTest(symbol=symbol.name):
+                with self.assertRaises(SymbolTableError):
+                    self.table.insert(symbol)
+
+    def test_20_insert_rejects_boolean_integer_and_invalid_initial_values(self):
+        with self.assertRaisesRegex(SymbolTableError, "Type mismatch"):
+            self.table.insert(Symbol("count", Kind.VARIABLE, DataType.INTEGER, value=True))
+
+        with self.assertRaisesRegex(SymbolTableError, "Type mismatch"):
+            self.table.insert(Symbol("title", Kind.VARIABLE, DataType.STRING, value=42))
+
+    def test_21_update_rejects_unknown_name(self):
+        with self.assertRaisesRegex(SymbolTableError, "is not declared"):
+            self.table.update("missing", 10)
+
+    def test_22_update_rejects_boolean_for_integer(self):
+        self.table.insert(Symbol("count", Kind.VARIABLE, DataType.INTEGER, value=10))
+        with self.assertRaisesRegex(SymbolTableError, "Type mismatch"):
+            self.table.update("count", True)
+        self.assertEqual(self.table.lookup("count").value, 10)
+
+    def test_23_update_parameter_and_float_values(self):
+        self.table.insert(Symbol("amount", Kind.PARAMETER, DataType.FLOAT, value=1.5))
+        updated = self.table.update("amount", 2)
+        self.assertEqual(updated.value, 2.0)
+        self.assertIsInstance(updated.value, float)
+
+    def test_24_collection_tuple_values_are_normalized(self):
+        self.table.insert(Symbol(
+            "scores", Kind.VARIABLE, DataType.ARRAY,
+            value=(90, 85), element_type=DataType.INTEGER, size=2
+        ))
+        self.table.insert(Symbol(
+            "history", Kind.VARIABLE, DataType.STACK,
+            value=("login", "logout"), element_type=DataType.STRING
+        ))
+
+        self.assertEqual(self.table.lookup("scores").value, [90, 85])
+        self.assertEqual(self.table.lookup("history").value, ["login", "logout"])
+
+    def test_25_failed_insert_does_not_change_table_size(self):
+        with self.assertRaises(SymbolTableError):
+            self.table.insert(Symbol("while", Kind.VARIABLE, DataType.INTEGER))
+        self.assertEqual(len(self.table), 0)
+
+    def test_26_float_rejects_nan_and_infinity(self):
+        for bad_value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=bad_value):
+                with self.assertRaises(SymbolTableError):
+                    self.table.insert(Symbol("value", Kind.VARIABLE, DataType.FLOAT, value=bad_value))
+
+    def test_27_non_variable_kind_cannot_hold_initial_value(self):
+        for kind in (Kind.FUNCTION, Kind.METHOD, Kind.CLASS):
+            with self.subTest(kind=kind):
+                with self.assertRaisesRegex(SymbolTableError, "cannot hold a value"):
+                    self.table.insert(Symbol("blocked", kind, DataType.INTEGER, value=1))
 
 
 if __name__ == "__main__":

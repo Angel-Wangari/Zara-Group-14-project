@@ -1,0 +1,2 @@
+// Lexical error: the string literal never reaches a closing quote
+string campusName = "Dedan Kimathi University;
