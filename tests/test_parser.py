@@ -7,6 +7,7 @@ from parser.ast_nodes import (
     Block,
     CallExpr,
     ClassDecl,
+    DoWhileStmt,
     ExprStmt,
     ForStmt,
     IndexExpr,
@@ -86,6 +87,15 @@ class TestClasses(unittest.TestCase):
 
 
 class TestStatements(unittest.TestCase):
+    def test_do_while_loop(self):
+        block = parse_block("{ do { x = x - 1; } while (x > 0); }")
+        stmt = block.statements[0]
+        self.assertIsInstance(stmt, DoWhileStmt)
+        self.assertIsInstance(stmt.body, Block)
+        self.assertIsInstance(stmt.condition, BinaryExpr)
+        self.assertEqual(stmt.condition.operator.lexeme, ">")
+        self.assertEqual(len(stmt.body.statements), 1)
+
     def test_for_loop(self):
         block = parse_block("{ for (int i = 0; i > 1.5; i = i - 1) { y = i; } }")
         stmt = block.statements[0]

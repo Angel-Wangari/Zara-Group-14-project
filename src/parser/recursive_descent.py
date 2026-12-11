@@ -6,6 +6,7 @@ from parser.ast_nodes import (
     Block,
     CallExpr,
     ClassDecl,
+    DoWhileStmt,
     ExprStmt,
     ForStmt,
     IndexExpr,
@@ -190,7 +191,19 @@ class Parser(ExprAssignParser):
         )
 
     def parse_do_while_loop(self) -> Node:
-        raise NotImplementedError("parse_do_while_loop: Ykw")
+        token = self.expect(TokenType.DO, "Expected 'do'")
+        body = self.parse_block()
+        self.expect(TokenType.WHILE, "Expected 'while' after do block")
+        self.expect(TokenType.LPAREN, "Expected '(' after 'while'")
+        condition = self.parse_expression()
+        self.expect(TokenType.RPAREN, "Expected ')' after do-while condition")
+        self.expect(TokenType.SEMICOLON, "Expected ';' after do-while statement")
+
+        return DoWhileStmt(
+            body=body,
+            condition=condition,
+            token=token,
+        )
 
     # ---------- Statements ----------
     def parse_block(self) -> Block:
