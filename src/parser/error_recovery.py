@@ -1,0 +1,79 @@
+
+from lexer.tokens import TokenType
+
+
+class PanicModeRecovery:
+    """Panic-mode helpers for parser error recovery."""
+
+    STATEMENT_STARTS = {
+        TokenType.INT,
+        TokenType.INTEGER,
+        TokenType.FLOAT,
+        TokenType.STRING,
+        TokenType.ARRAY,
+        TokenType.STACK,
+        TokenType.IF,
+        TokenType.DO,
+        TokenType.FOR,
+        TokenType.RETURN,
+        TokenType.LBRACE,
+        TokenType.IDENTIFIER,
+    }
+
+    DECLARATION_STARTS = {
+        TokenType.FUNC,
+        TokenType.CLASS,
+        TokenType.INT,
+        TokenType.INTEGER,
+        TokenType.FLOAT,
+        TokenType.STRING,
+        TokenType.ARRAY,
+        TokenType.STACK,
+        TokenType.IDENTIFIER,
+    }
+
+    def synchronize(self, tokens, position: int) -> int:
+        """Recover after an error at program level."""
+
+        while position < len(tokens):
+            token = tokens[position]
+
+            if token.type == TokenType.EOF:
+                return position
+
+            if token.type == TokenType.SEMICOLON:
+                return position + 1
+
+            if token.type in self.DECLARATION_STARTS:
+                return position
+
+            position += 1
+
+        return position
+
+    def recover_statement(self, tokens, position: int) -> int:
+        """Recover after an error inside a block."""
+
+        while position < len(tokens):
+            token = tokens[position]
+
+            if token.type in (TokenType.EOF, TokenType.RBRACE):
+                return position
+
+            if token.type == TokenType.SEMICOLON:
+                return position + 1
+
+            if token.type in self.STATEMENT_STARTS:
+                return position
+
+            position += 1
+
+        return position
+
+    def skip_invalid_token(self, tokens, position: int) -> int:
+        """Skip one token to prevent getting stuck."""
+
+        if position < len(tokens):
+            return position + 1
+
+        return position

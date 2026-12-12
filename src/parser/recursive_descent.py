@@ -1,4 +1,5 @@
 from typing import List, Optional
+from parser.parse_functions import parse_function
 
 from lexer.tokens import Token, TokenType
 from parser.ast_nodes import (
@@ -72,10 +73,21 @@ class Parser(ExprAssignParser):
         return program
 
     def synchronize(self) -> None:
-        """Placeholder panic-mode recovery (Angel replaces this)."""
+        """Recover from a parsing error and move to the next declaration."""
+        if not self.is_at_end():
+            self.advance()
+
         while not self.is_at_end():
-            if self.advance().type in (TokenType.SEMICOLON, TokenType.RBRACE):
+            if self.tokens[self.pos - 1].type == TokenType.SEMICOLON:
                 return
+
+            if self.check(TokenType.CLASS, TokenType.FUNC):
+                return
+
+            if self.check(*TYPE_TOKENS):
+                return
+
+            self.advance()
 
     # ---------- Declarations ----------
     def parse_declaration(self) -> Node:
@@ -137,9 +149,9 @@ class Parser(ExprAssignParser):
         self.expect(TokenType.RBRACE, "Expected '}' after class body")
         return ClassDecl(name, parent, members)
 
-    # ---------- Hooks written by teammates (replace the bodies) ----------
+   
     def parse_function(self) -> Node:
-        raise NotImplementedError("parse_function: Angel")
+        return parse_function(self)
 
     def parse_if_statement(self) -> Node:
         token = self.expect(TokenType.IF, "Expected 'if'")
