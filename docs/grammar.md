@@ -15,7 +15,7 @@ This document defines how Zara tokens may be arranged into valid programs using 
 ---
 
 ## 2. Lexical Building Blocks
-This grammar treats tokens (defined in `src/tokens.py`) as atomic building blocks:
+This grammar treats tokens (defined in `src/lexer/tokens.py`) as atomic building blocks:
 * **Keywords:** `int`, `float`, `string`, `array`, `stack`, `void`, `if`, `else`, `do`, `while`, `for`, `func`, `return`, `class`, `extends`, `new`.
 * **Value & Name Tokens:** `ID` (identifiers), `INT_LIT`, `FLOAT_LIT`, `STRING_LIT`.
 * **Operators:** `=`, `*`, `/`, `-`, `>`, `==`.
@@ -34,7 +34,7 @@ block          = "{" { statement } "}" ;
 ---
 
 ## 4. Declarations
-All variables must be explicitly typed upon declaration. Primitives may be optionally initialized; arrays require a fixed integer size; stacks are dynamically sized.
+All variables must be explicitly typed upon declaration. Primitives may be optionally initialized; arrays may optionally declare a fixed integer size; stacks are dynamically sized.
 
 ```ebnf
 var_decl       = primitive_decl | array_decl | stack_decl ;
@@ -42,7 +42,7 @@ var_decl       = primitive_decl | array_decl | stack_decl ;
 primitive_decl = primitive_type , ID , [ "=" , expression ] , ";" ;
 primitive_type = "int" | "float" | "string" ;
 
-array_decl     = "array" , ID , "[" , INT_LIT , "]" , ";" ;
+array_decl     = "array" , ID , [ "[" , INT_LIT , "]" ] , ";" ;
 stack_decl     = "stack" , ID , ";" ;
 
 type           = primitive_type | "array" | "stack" | ID ;
@@ -52,7 +52,7 @@ return_type    = type | "void" ;
 ---
 
 ## 5. Expressions
-Zara supports six operators ordered from **lowest to highest precedence**. Parentheses `( )` may be used to override precedence.
+Zara supports six operators ordered from **lowest to highest precedence**. Unary minus binds tighter than all binary operators. Parentheses `( )` may be used to override precedence.
 
 | Precedence | Operators | Description | Associativity |
 | :--- | :--- | :--- | :--- |
@@ -60,32 +60,35 @@ Zara supports six operators ordered from **lowest to highest precedence**. Paren
 | 2 | `==` | Equality Comparison | Left-to-Right |
 | 3 | `>` | Greater Than Comparison | Left-to-Right |
 | 4 | `-` | Subtraction | Left-to-Right |
-| 5 (Highest) | `*`, `/` | Multiplication, Division | Left-to-Right |
+| 5 | `*`, `/` | Multiplication, Division | Left-to-Right |
+| 6 (Highest) | `-` (unary) | Negation | Right-to-Left |
 
 ```ebnf
 expression     = assignment ;
 assignment     = equality | ( target , "=" , assignment ) ;
-target         = ID , [ "[" , expression , "]" ] | ID , "." , ID ;
+target         = ID , { "[" , expression , "]" | "." , ID } ;
 
 equality       = relational , { "==" , relational } ;
 relational     = additive , { ">" , additive } ;
 additive       = multiplicative , { "-" , multiplicative } ;
-multiplicative = primary , { ( "*" | "/" ) , primary } ;
+multiplicative = unary , { ( "*" | "/" ) , unary } ;
+unary          = "-" , unary | postfix ;
 
-primary        = INT_LIT 
-               | FLOAT_LIT 
-               | STRING_LIT 
-               | ID 
-               | array_access
-               | member_access
-               | func_call
+postfix        = primary , { "[" , expression , "]"
+                           | "." , ID
+                           | "(" , [ arg_list ] , ")" } ;
+
+primary        = INT_LIT
+               | FLOAT_LIT
+               | STRING_LIT
+               | ID
                | obj_creation
                | "(" , expression , ")" ;
 
-array_access   = ID , "[" , expression , "]" ;
-member_access  = ID , "." , ID ;
 obj_creation   = "new" , ID , "(" , [ arg_list ] , ")" ;
 ```
+
+Array access `a[i]`, member access `obj.field`, and function/method calls `f(x)` / `obj.m(x)` are all handled by the `postfix` rule.
 
 ---
 
@@ -94,6 +97,7 @@ Statements appear inside blocks and control execution flow.
 
 ```ebnf
 statement      = var_decl
+               | assign_stmt
                | expr_stmt
                | if_stmt
                | do_while_stmt
@@ -101,14 +105,16 @@ statement      = var_decl
                | return_stmt
                | block ;
 
+assign_stmt    = target , "=" , expression , ";" ;
 expr_stmt      = expression , ";" ;
 
 if_stmt        = "if" , "(" , expression , ")" , block , [ "else" , block ] ;
 
 do_while_stmt  = "do" , block , "while" , "(" , expression , ")" , ";" ;
 
-for_stmt       = "for" , "(" , ( primitive_decl | expr_stmt | ";" ) , 
-                 [ expression ] , ";" , [ expression ] , ")" , block ;
+for_stmt       = "for" , "(" , for_init , [ expression ] , ";" , [ for_update ] , ")" , block ;
+for_init       = primitive_decl | assign_stmt | ";" ;
+for_update     = target , "=" , expression ;
 
 return_stmt    = "return" , [ expression ] , ";" ;
 ```
@@ -123,7 +129,6 @@ func_decl      = "func" , return_type , ID , "(" , [ param_list ] , ")" , block 
 param_list     = param , { "," , param } ;
 param          = type , ID ;
 
-func_call      = [ ID , "." ] , ID , "(" , [ arg_list ] , ")" ;
 arg_list       = expression , { "," , expression } ;
 ```
 
@@ -167,7 +172,7 @@ func void main() {
 ```text
 func void runLoops() {
     int counter = 5;
-    
+
     do {
         counter = counter - 1;
     } while (counter > 0);
@@ -184,7 +189,7 @@ func void runLoops() {
 ```text
 class Vehicle {
     int speed = 60;
-    
+
     func int travelTime(int distance) {
         return distance / speed;
     }
