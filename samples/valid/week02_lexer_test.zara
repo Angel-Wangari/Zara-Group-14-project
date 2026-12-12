@@ -1,0 +1,81 @@
+
+/* Week 2 Lexer Test
+   Tests Zara keywords, identifiers, literals,
+   operators, delimiters and comments.
+*/
+
+// Primitive data types
+int studentCount = 25;
+float averageScore = 87.5;
+string university = "Dedan Kimathi University";
+
+# Collection types
+array marks[5];
+stack history;
+
+// Function and parameter declarations
+func float calculateAverage(float total, int count) {
+    float average = total / count;
+    return average;
+}
+
+// Class and inheritance
+class Student {
+    int admissionNumber = 1001;
+    string name = "Angel";
+
+    func int getAdmissionNumber() {
+        return admissionNumber;
+    }
+}
+
+class GraduateStudent extends Student {
+    float researchScore = 95.5;
+
+    func float getResearchScore() {
+        return researchScore;
+    }
+}
+
+// Object creation
+func GraduateStudent createStudent() {
+    return new GraduateStudent();
+}
+
+// Main function
+func void main() {
+    int score = 80;
+    float bonus = 5.5;
+    string status = "Passed";
+
+    score = score - 5;
+    bonus = bonus * 2;
+    score = score / 2;
+
+    if (score > 50) {
+        status = "Good";
+    } else {
+        status = "Needs improvement";
+    }
+
+    do {
+        score = score - 1;
+    } while (score > 60);
+
+    for (int i = 10; i > 0; i = i - 2) {
+        marks[i] = score;
+    }
+
+    marks[0] = 90;
+
+    new Student().getAdmissionNumber();
+    new GraduateStudent().getResearchScore();
+
+    int result = calculateAverage(100, 2);
+
+    if (result == 50) {
+        status = "Excellent";
+    }
+
+    return;
+}
