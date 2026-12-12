@@ -18,43 +18,24 @@ class TestLexer(unittest.TestCase):
         tokens = Lexer(source).tokenize()
 
         expected = [
-            TokenType.INT,
-            TokenType.FLOAT,
-            TokenType.STRING,
-            TokenType.ARRAY,
-            TokenType.STACK,
-            TokenType.VOID,
-            TokenType.IF,
-            TokenType.ELSE,
-            TokenType.DO,
-            TokenType.WHILE,
-            TokenType.FOR,
-            TokenType.FUNC,
-            TokenType.RETURN,
-            TokenType.CLASS,
-            TokenType.EXTENDS,
-            TokenType.NEW,
-            TokenType.EOF,
+            TokenType.INT, TokenType.FLOAT, TokenType.STRING,
+            TokenType.ARRAY, TokenType.STACK, TokenType.VOID,
+            TokenType.IF, TokenType.ELSE, TokenType.DO,
+            TokenType.WHILE, TokenType.FOR, TokenType.FUNC,
+            TokenType.RETURN, TokenType.CLASS, TokenType.EXTENDS,
+            TokenType.NEW, TokenType.EOF,
         ]
 
         self.assertEqual([t.type for t in tokens], expected)
 
     def test_identifiers(self):
         source = "student student2 _counter total_score"
-
         tokens = Lexer(source).tokenize()
 
         self.assertEqual(
             [t.type for t in tokens],
-            [
-                TokenType.IDENTIFIER,
-                TokenType.IDENTIFIER,
-                TokenType.IDENTIFIER,
-                TokenType.IDENTIFIER,
-                TokenType.EOF,
-            ],
+            [TokenType.IDENTIFIER] * 4 + [TokenType.EOF],
         )
-
         self.assertEqual(
             [t.lexeme for t in tokens[:-1]],
             ["student", "student2", "_counter", "total_score"],
@@ -65,14 +46,8 @@ class TestLexer(unittest.TestCase):
 
         self.assertEqual(
             [t.type for t in tokens],
-            [
-                TokenType.INT_LIT,
-                TokenType.INT_LIT,
-                TokenType.INT_LIT,
-                TokenType.EOF,
-            ],
+            [TokenType.INT_LIT] * 3 + [TokenType.EOF],
         )
-
         self.assertEqual(
             [t.lexeme for t in tokens[:-1]],
             ["10", "250", "999"],
@@ -80,66 +55,36 @@ class TestLexer(unittest.TestCase):
 
     def test_float_literals(self):
         tokens = Lexer("3.14 0.5 99.99").tokenize()
-
         self.assertEqual(
             [t.type for t in tokens],
-            [
-                TokenType.FLOAT_LIT,
-                TokenType.FLOAT_LIT,
-                TokenType.FLOAT_LIT,
-                TokenType.EOF,
-            ],
+            [TokenType.FLOAT_LIT] * 3 + [TokenType.EOF],
         )
 
     def test_string_literals(self):
         source = '"hello" "say \\"hi\\""'
-
         tokens = Lexer(source).tokenize()
 
         self.assertEqual(
             [t.type for t in tokens],
-            [
-                TokenType.STRING_LIT,
-                TokenType.STRING_LIT,
-                TokenType.EOF,
-            ],
+            [TokenType.STRING_LIT, TokenType.STRING_LIT, TokenType.EOF],
         )
 
     def test_all_operators(self):
-        source = "= == > - * /"
-
-        tokens = Lexer(source).tokenize()
-
+        tokens = Lexer("= == > - * /").tokenize()
         expected = [
-            TokenType.ASSIGN,
-            TokenType.EQUAL_EQUAL,
-            TokenType.GREATER,
-            TokenType.MINUS,
-            TokenType.STAR,
-            TokenType.SLASH,
-            TokenType.EOF,
+            TokenType.ASSIGN, TokenType.EQUAL_EQUAL, TokenType.GREATER,
+            TokenType.MINUS, TokenType.STAR, TokenType.SLASH, TokenType.EOF,
         ]
-
         self.assertEqual([t.type for t in tokens], expected)
 
     def test_all_delimiters(self):
-        source = "; , . ( ) { } [ ]"
-
-        tokens = Lexer(source).tokenize()
-
+        tokens = Lexer("; , . ( ) { } [ ]").tokenize()
         expected = [
-            TokenType.SEMICOLON,
-            TokenType.COMMA,
-            TokenType.DOT,
-            TokenType.LPAREN,
-            TokenType.RPAREN,
-            TokenType.LBRACE,
-            TokenType.RBRACE,
-            TokenType.LBRACKET,
-            TokenType.RBRACKET,
+            TokenType.SEMICOLON, TokenType.COMMA, TokenType.DOT,
+            TokenType.LPAREN, TokenType.RPAREN, TokenType.LBRACE,
+            TokenType.RBRACE, TokenType.LBRACKET, TokenType.RBRACKET,
             TokenType.EOF,
         ]
-
         self.assertEqual([t.type for t in tokens], expected)
 
     def test_line_and_block_comments_are_ignored(self):
@@ -149,19 +94,12 @@ class TestLexer(unittest.TestCase):
             "/* block comment */\n"
             "int b;"
         )
-
         tokens = Lexer(source).tokenize()
-
         expected = [
-            TokenType.INT,
-            TokenType.IDENTIFIER,
-            TokenType.SEMICOLON,
-            TokenType.INT,
-            TokenType.IDENTIFIER,
-            TokenType.SEMICOLON,
+            TokenType.INT, TokenType.IDENTIFIER, TokenType.SEMICOLON,
+            TokenType.INT, TokenType.IDENTIFIER, TokenType.SEMICOLON,
             TokenType.EOF,
         ]
-
         self.assertEqual([t.type for t in tokens], expected)
 
     def test_token_line_and_column(self):
@@ -169,22 +107,18 @@ class TestLexer(unittest.TestCase):
 
         self.assertEqual(tokens[0].line, 1)
         self.assertEqual(tokens[0].column, 1)
-
         self.assertEqual(tokens[1].line, 1)
         self.assertEqual(tokens[1].column, 5)
-
         self.assertEqual(tokens[2].line, 1)
         self.assertEqual(tokens[2].column, 10)
 
     def test_eof_token(self):
         tokens = Lexer("").tokenize()
-
         self.assertEqual(len(tokens), 1)
         self.assertEqual(tokens[0].type, TokenType.EOF)
 
     def test_get_next_token(self):
         lexer = Lexer("int number;")
-
         self.assertEqual(lexer.getNextToken().type, TokenType.INT)
         self.assertEqual(lexer.getNextToken().type, TokenType.IDENTIFIER)
         self.assertEqual(lexer.getNextToken().type, TokenType.SEMICOLON)
@@ -207,16 +141,96 @@ class TestLexer(unittest.TestCase):
         self.assertTrue(reporter.has_errors())
 
     def test_unterminated_string(self):
-        source = '"Dedan Kimathi University'
-
         with self.assertRaises(LexicalError):
-            Lexer(source).tokenize()
+            Lexer('"Dedan Kimathi University').tokenize()
 
     def test_unterminated_block_comment(self):
-        source = "int retries = 3; /* unfinished comment"
-
         with self.assertRaises(LexicalError):
-            Lexer(source).tokenize()
+            Lexer("int retries = 3; /* unfinished comment").tokenize()
+
+
+class TestLexerWhitespaceAndComments(unittest.TestCase):
+
+    def test_skips_spaces_and_tabs(self):
+        tokens = Lexer("  int\tcount  ;").tokenize()
+        self.assertEqual(
+            [token.type for token in tokens],
+            [TokenType.INT, TokenType.IDENTIFIER,
+             TokenType.SEMICOLON, TokenType.EOF],
+        )
+
+    def test_newlines_increment_line_counter(self):
+        tokens = Lexer("int a;\nfloat b;").tokenize()
+        identifiers = [
+            token for token in tokens
+            if token.type == TokenType.IDENTIFIER
+        ]
+        self.assertEqual(identifiers[0].line, 1)
+        self.assertEqual(identifiers[1].line, 2)
+
+    def test_windows_newline_increments_line_counter_once(self):
+        tokens = Lexer("int a;\r\nfloat b;").tokenize()
+        identifiers = [
+            token for token in tokens
+            if token.type == TokenType.IDENTIFIER
+        ]
+        self.assertEqual(identifiers[1].line, 2)
+
+    def test_line_comment_is_skipped(self):
+        tokens = Lexer("int a; // this comment is ignored\nfloat b;").tokenize()
+        lexemes = [token.lexeme for token in tokens]
+
+        self.assertNotIn("this", lexemes)
+        self.assertIn("a", lexemes)
+        self.assertIn("b", lexemes)
+
+    def test_hash_line_comment_is_skipped(self):
+        tokens = Lexer("int a; # comment\nint b;").tokenize()
+        lexemes = [token.lexeme for token in tokens]
+
+        self.assertIn("a", lexemes)
+        self.assertIn("b", lexemes)
+
+    def test_block_comment_is_skipped_across_lines(self):
+        tokens = Lexer("int a; /* ignored\nacross\nlines */ float b;").tokenize()
+        lexemes = [token.lexeme for token in tokens]
+
+        self.assertIn("a", lexemes)
+        self.assertIn("b", lexemes)
+        self.assertNotIn("ignored", lexemes)
+        self.assertEqual(tokens[-1].line, 3)
+
+    def test_unterminated_block_comment_raises_error(self):
+        with self.assertRaisesRegex(LexicalError, "Unterminated block comment"):
+            Lexer("int a; /* never closes").tokenize()
+
+    def test_comment_markers_inside_string_are_not_comments(self):
+        tokens = Lexer('string text = "// /* text */";').tokenize()
+        strings = [
+            token for token in tokens
+            if token.type == TokenType.STRING_LIT
+        ]
+
+        self.assertEqual(len(strings), 1)
+        self.assertEqual(strings[0].lexeme, '"// /* text */"')
+
+    def test_basic_tokens_and_numbers(self):
+        tokens = Lexer("for (int i = 0; i > 1.5; i = i - 1)").tokenize()
+        token_types = [token.type for token in tokens]
+
+        self.assertIn(TokenType.FOR, token_types)
+        self.assertIn(TokenType.FLOAT_LIT, token_types)
+        self.assertIn(TokenType.ASSIGN, token_types)
+
+    def test_get_next_token_streams_tokens_and_eof(self):
+        lexer = Lexer("  int x = 10; // init")
+
+        self.assertEqual(lexer.getNextToken().type, TokenType.INT)
+        self.assertEqual(lexer.getNextToken().lexeme, "x")
+        self.assertEqual(lexer.getNextToken().type, TokenType.ASSIGN)
+        self.assertEqual(lexer.getNextToken().lexeme, "10")
+        self.assertEqual(lexer.getNextToken().type, TokenType.SEMICOLON)
+        self.assertEqual(lexer.getNextToken().type, TokenType.EOF)
 
 
 if __name__ == "__main__":

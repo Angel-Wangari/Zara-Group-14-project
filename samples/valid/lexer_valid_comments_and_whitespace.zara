@@ -1,0 +1,15 @@
+// Valid line comment
+int retries = 3;
+
+	# Valid hash line comment
+float rate = 0.16;
+
+/* Valid block comment
+   spanning multiple lines */
+string campusName = "Zara";
+
+func void main() {
+    retries = retries - 1;
+    // Comment after valid code
+    float total = 100.0 * rate;
+}

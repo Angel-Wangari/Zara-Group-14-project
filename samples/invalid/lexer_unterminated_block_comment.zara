@@ -1,0 +1,4 @@
+// Lexical error: the block comment is never closed
+int retries = 3;
+/* This comment remains unterminated
+int hiddenValue = 99;

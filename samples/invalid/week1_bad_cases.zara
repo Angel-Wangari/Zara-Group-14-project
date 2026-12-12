@@ -1,0 +1,23 @@
+// Bad Case 1: Duplicate variable declaration in the same scope
+int retryLimit = 3;
+int retryLimit = 5;
+
+// Bad Case 2: Reserved keyword used as an identifier name
+int if = 1;
+string while = "loop";
+
+// Bad Case 3: Undeclared variable referenced in assignment/expression
+unregisteredVar = 100;
+
+// Bad Case 4: Type mismatch on initialization or assignment
+int studentCount = "fifty";
+float gpaScore = "high";
+
+// Bad Case 5: Invalid array declaration size
+array emptyArray[0];
+array negativeArray[-3];
+
+// Bad Case 6: Subprogram missing return type or parameter type
+func badHelper(x, int y) {
+    return x - y;
+}
