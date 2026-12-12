@@ -1,4 +1,5 @@
 from typing import List, Optional
+from parser.error_recovery import PanicModeRecovery
 from parser.parse_functions import parse_function
 
 from lexer.tokens import Token, TokenType
@@ -43,6 +44,7 @@ class Parser(ExprAssignParser):
     def __init__(self, tokens: List[Token]):
         super().__init__(tokens)
         self.errors: List[ParseError] = []
+        self.recovery = PanicModeRecovery()
 
     # ---------- Token helpers ----------
     def is_at_end(self) -> bool:
@@ -71,23 +73,21 @@ class Parser(ExprAssignParser):
                 self.errors.append(error)
                 self.synchronize()
         return program
-
     def synchronize(self) -> None:
-        """Recover from a parsing error and move to the next declaration."""
-        if not self.is_at_end():
-            self.advance()
+        """Use panic-mode recovery to continue parsing after an error."""
+        previous_position = self.pos
 
-        while not self.is_at_end():
-            if self.tokens[self.pos - 1].type == TokenType.SEMICOLON:
-                return
+        self.pos = self.recovery.synchronize(
+            self.tokens,
+            self.pos
+        )
 
-            if self.check(TokenType.CLASS, TokenType.FUNC):
-                return
-
-            if self.check(*TYPE_TOKENS):
-                return
-
-            self.advance()
+        # Ensure the parser never gets stuck at the same token.
+        if self.pos == previous_position and not self.is_at_end():
+            self.pos = self.recovery.skip_invalid_token(
+                self.tokens,
+                self.pos
+            )
 
     # ---------- Declarations ----------
     def parse_declaration(self) -> Node:
@@ -221,8 +221,27 @@ class Parser(ExprAssignParser):
     def parse_block(self) -> Block:
         self.expect(TokenType.LBRACE, "Expected '{'")
         statements: List[Node] = []
+
         while not self.check(TokenType.RBRACE) and not self.is_at_end():
-            statements.append(self.parse_statement())
+            previous_position = self.pos
+
+            try:
+                statements.append(self.parse_statement())
+
+            except ParseError as error:
+                self.errors.append(error)
+
+                self.pos = self.recovery.recover_statement(
+                    self.tokens,
+                    self.pos
+                )
+
+                # Guarantee progress if recovery cannot move forward.
+                if self.pos == previous_position and not self.check(
+                    TokenType.RBRACE
+                ) and not self.is_at_end():
+                    self.advance()
+
         self.expect(TokenType.RBRACE, "Expected '}'")
         return Block(statements)
 

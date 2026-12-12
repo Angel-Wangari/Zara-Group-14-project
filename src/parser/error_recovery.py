@@ -29,7 +29,6 @@ class PanicModeRecovery:
         TokenType.STRING,
         TokenType.ARRAY,
         TokenType.STACK,
-        TokenType.IDENTIFIER,
     }
 
     def synchronize(self, tokens, position: int) -> int:
@@ -45,6 +44,14 @@ class PanicModeRecovery:
                 return position + 1
 
             if token.type in self.DECLARATION_STARTS:
+                return position
+
+            # Class-typed variable declaration: ClassName variableName
+            if (
+                token.type == TokenType.IDENTIFIER
+                and position + 1 < len(tokens)
+                and tokens[position + 1].type == TokenType.IDENTIFIER
+            ):
                 return position
 
             position += 1
@@ -71,7 +78,7 @@ class PanicModeRecovery:
         return position
 
     def skip_invalid_token(self, tokens, position: int) -> int:
-        """Skip one token to prevent getting stuck."""
+        """Skip one token to guarantee forward progress."""
 
         if position < len(tokens):
             return position + 1

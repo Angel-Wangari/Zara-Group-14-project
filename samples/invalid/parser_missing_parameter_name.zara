@@ -1,0 +1,3 @@
+func int calculate(int, int b) {
+    return b;
+}
