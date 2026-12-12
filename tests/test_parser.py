@@ -20,6 +20,7 @@ from parser.ast_nodes import (
 )
 from parser.expr_assign import ParseError
 from parser.recursive_descent import Parser
+from parser.ast_printer import format_ast
 
 
 def make_parser(code: str) -> Parser:
@@ -138,6 +139,36 @@ class TestStatements(unittest.TestCase):
         self.assertEqual(len(stmt.then_block.statements), 1)
         self.assertEqual(len(stmt.else_block.statements), 1)
 
+    def test_nested_if_else_statement(self):
+        block = parse_block(
+            "{ if (x > 0) { if (y > 0) { z = 1; } else { z = 2; } } else { z = 3; } }"
+        )
+        outer = block.statements[0]
+        self.assertIsInstance(outer, IfStmt)
+        inner = outer.then_block.statements[0]
+        self.assertIsInstance(inner, IfStmt)
+        self.assertIsInstance(inner.else_block, Block)
+        self.assertIsInstance(outer.else_block, Block)
+
+    def test_nested_for_and_if(self):
+        block = parse_block(
+            "{ for (int i = 5; i > 0; i = i - 1) { for (int j = 3; j > 0; j = j - 1) { if (i == j) { x = x - 1; } } } }"
+        )
+        outer_for = block.statements[0]
+        self.assertIsInstance(outer_for, ForStmt)
+        inner_for = outer_for.body.statements[0]
+        self.assertIsInstance(inner_for, ForStmt)
+        inner_if = inner_for.body.statements[0]
+        self.assertIsInstance(inner_if, IfStmt)
+        self.assertIsNone(inner_if.else_block)
+
+    def test_format_ast_indented(self):
+        block = parse_block("{ if (x == 1) { y = 2; } }")
+        output = format_ast(block)
+        self.assertIn("Block\n", output)
+        self.assertIn("  statements:\n", output)
+        self.assertIn("    IfStmt\n", output)
+
     def test_assignment(self):
         block = parse_block("{ x = 1 - 2 * 3; }")
         stmt = block.statements[0]
@@ -182,16 +213,28 @@ class TestStatements(unittest.TestCase):
 
 class TestErrors(unittest.TestCase):
     def test_missing_semicolon(self):
-        with self.assertRaises(ParseError):
-            parse_block("{ x = 5 }")
+        parser = make_parser("{ x = 5 }")
+        parser.parse_block()
+        self.assertGreater(len(parser.errors), 0)
 
     def test_missing_closing_brace(self):
         with self.assertRaises(ParseError):
             parse_block("{ x = 5;")
 
+    def test_if_missing_parens(self):
+        parser = make_parser("{ if x == 1 { y = 2; } }")
+        parser.parse_block()
+        self.assertGreater(len(parser.errors), 0)
+
+    def test_for_missing_parens(self):
+        parser = make_parser("{ for int i = 0; i > 0; i = i - 1 { } }")
+        parser.parse_block()
+        self.assertGreater(len(parser.errors), 0)
+
     def test_invalid_assignment_target(self):
-        with self.assertRaises(ParseError):
-            parse_block("{ 5 = x; }")
+        parser = make_parser("{ 5 = x; }")
+        parser.parse_block()
+        self.assertGreater(len(parser.errors), 0)
 
     def test_missing_variable_name(self):
         _, parser = parse_program("int = 5;")
