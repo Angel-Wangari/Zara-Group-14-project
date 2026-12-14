@@ -3,6 +3,29 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from lexer.tokens import Token, TokenType
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    Block,
+    CallExpr,
+    ClassDecl,
+    DoWhileStmt,
+    ExprStmt,
+    ForStmt,
+    FuncDecl,
+    IfStmt,
+    IndexExpr,
+    LiteralExpr,
+    MemberExpr,
+    NewExpr,
+    Node,
+    Param,
+    Program,
+    ReturnStmt,
+    UnaryExpr,
+    VarDecl,
+    VariableExpr,
+)
 
 
 @dataclass(frozen=True)
@@ -36,110 +59,282 @@ def _passthrough(values: List[Any]) -> Any:
     return values[0] if len(values) == 1 else values
 
 
+def _build_list(values: List[Any]) -> List[Any]:
+    if not values:
+        return []
+    if len(values) == 1:
+        return [values[0]]
+    return list(values[0]) + [values[1]]
+
+
+def _build_comma_list(values: List[Any]) -> List[Any]:
+    if not values:
+        return []
+    if len(values) == 1:
+        return [values[0]]
+    # (list, COMMA, item)
+    return list(values[0]) + [values[2]]
+
+
+def _build_target(values: List[Any]) -> Node:
+    if len(values) == 1:
+        ident_tok: Token = values[0]
+        return VariableExpr(name=ident_tok.lexeme, token=ident_tok)
+    if len(values) == 4:
+        # (target, LBRACKET, expr, RBRACKET)
+        target_node, _, idx_expr, _ = values
+        tok = target_node.token if hasattr(target_node, "token") else values[1]
+        return IndexExpr(target=target_node, index=idx_expr, token=tok)
+    # (target, DOT, IDENTIFIER)
+    target_node, _, member_tok = values
+    return MemberExpr(obj=target_node, member=member_tok)
+
+
+def _build_binary(values: List[Any]) -> BinaryExpr:
+    left, op_tok, right = values
+    return BinaryExpr(left=left, operator=op_tok, right=right)
+
+
+def _build_unary(values: List[Any]) -> UnaryExpr:
+    op_tok, operand = values
+    return UnaryExpr(operator=op_tok, operand=operand)
+
+
+def _build_postfix(values: List[Any]) -> Node:
+    if len(values) == 1:
+        return values[0]
+    if len(values) == 4:
+        # (postfix, LBRACKET, expr, RBRACKET)
+        base, _, idx_expr, _ = values
+        tok = base.token if hasattr(base, "token") else values[1]
+        return IndexExpr(target=base, index=idx_expr, token=tok)
+    if len(values) == 3:
+        # (postfix, DOT, IDENTIFIER)
+        base, _, member_tok = values
+        return MemberExpr(obj=base, member=member_tok)
+    # (postfix, LPAREN, opt_args, RPAREN)
+    callee, lparen_tok, args, _ = values
+    tok = callee.token if hasattr(callee, "token") else lparen_tok
+    return CallExpr(callee=callee, arguments=args or [], token=tok)
+
+
+def _build_primary(values: List[Any]) -> Node:
+    if len(values) == 3:
+        # (LPAREN, expr, RPAREN)
+        return values[1]
+    tok = values[0]
+    if isinstance(tok, Node):
+        return tok
+    if tok.type == TokenType.INT_LIT:
+        return LiteralExpr(value=int(tok.lexeme), token=tok)
+    if tok.type == TokenType.FLOAT_LIT:
+        return LiteralExpr(value=float(tok.lexeme), token=tok)
+    if tok.type == TokenType.STRING_LIT:
+        return LiteralExpr(value=tok.lexeme[1:-1], token=tok)
+    if tok.type == TokenType.IDENTIFIER:
+        return VariableExpr(name=tok.lexeme, token=tok)
+    return tok
+
+
+def _build_obj_creation(values: List[Any]) -> NewExpr:
+    # (NEW, IDENTIFIER, LPAREN, opt_args, RPAREN)
+    _, class_tok, _, args, _ = values
+    return NewExpr(class_name=class_tok, arguments=args or [])
+
+
+def _build_primitive_decl(values: List[Any]) -> VarDecl:
+    # (primitive_type, IDENTIFIER, opt_init, SEMICOLON)
+    prim_type_tok, name_tok, initializer, _ = values
+    return VarDecl(var_type=prim_type_tok, name=name_tok, initializer=initializer)
+
+
+def _build_array_decl(values: List[Any]) -> VarDecl:
+    # (ARRAY, IDENTIFIER, opt_array_size, SEMICOLON)
+    array_tok, name_tok, array_size, _ = values
+    return VarDecl(var_type=array_tok, name=name_tok, array_size=array_size)
+
+
+def _build_stack_decl(values: List[Any]) -> VarDecl:
+    # (STACK, IDENTIFIER, SEMICOLON)
+    stack_tok, name_tok, _ = values
+    return VarDecl(var_type=stack_tok, name=name_tok)
+
+
+def _build_assign_stmt(values: List[Any]) -> AssignStmt:
+    # (target, ASSIGN, expr, SEMICOLON)
+    target_node, assign_tok, val_expr, _ = values
+    return AssignStmt(target=target_node, value=val_expr, token=assign_tok)
+
+
+def _build_expr_stmt(values: List[Any]) -> ExprStmt:
+    # (expr, SEMICOLON)
+    return ExprStmt(expression=values[0])
+
+
+def _build_if_stmt(values: List[Any]) -> IfStmt:
+    # (IF, LPAREN, expr, RPAREN, block, opt_else)
+    if_tok, _, cond, _, then_block, else_block = values
+    return IfStmt(condition=cond, then_block=then_block, else_block=else_block, token=if_tok)
+
+
+def _build_do_while_stmt(values: List[Any]) -> DoWhileStmt:
+    # (DO, block, WHILE, LPAREN, expr, RPAREN, SEMICOLON)
+    do_tok, body_block, _, _, cond, _, _ = values
+    return DoWhileStmt(body=body_block, condition=cond, token=do_tok)
+
+
+def _build_for_stmt(values: List[Any]) -> ForStmt:
+    # (FOR, LPAREN, for_init, opt_expr, SEMICOLON, for_update, RPAREN, block)
+    for_tok, _, init_node, cond_node, _, update_node, _, body_block = values
+    return ForStmt(
+        init=init_node,
+        condition=cond_node,
+        update=update_node,
+        body=body_block,
+        token=for_tok,
+    )
+
+
+def _build_return_stmt(values: List[Any]) -> ReturnStmt:
+    # (RETURN, opt_expr, SEMICOLON)
+    ret_tok, val_expr, _ = values
+    return ReturnStmt(value=val_expr, token=ret_tok)
+
+
+def _build_func_decl(values: List[Any]) -> FuncDecl:
+    # (func_kw, return_type, IDENTIFIER, LPAREN, opt_params, RPAREN, block)
+    _, ret_type_tok, name_tok, _, params, _, body_block = values
+    return FuncDecl(
+        return_type=ret_type_tok,
+        name=name_tok,
+        params=params or [],
+        body=body_block,
+    )
+
+
+def _build_param(values: List[Any]) -> Param:
+    # (type, IDENTIFIER)
+    param_type_tok, name_tok = values
+    return Param(param_type=param_type_tok, name=name_tok)
+
+
+def _build_class_decl(values: List[Any]) -> ClassDecl:
+    # (CLASS, IDENTIFIER, opt_extends, LBRACE, class_members, RBRACE)
+    class_tok, name_tok, parent_tok, _, members, _ = values
+    return ClassDecl(
+        name=name_tok,
+        parent=parent_tok,
+        members=members or [],
+        token=class_tok,
+    )
+
+
+_BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
+    ("program", ("decl_list",)): lambda v: Program(declarations=v[0] or []),
+    ("decl_list", ("decl_list", "decl")): _build_list,
+    ("decl_list", ()): lambda v: [],
+    ("decl", ("class_decl",)): _passthrough,
+    ("decl", ("func_decl",)): _passthrough,
+    ("decl", ("var_decl",)): _passthrough,
+    ("block", ("LBRACE", "stmt_list", "RBRACE")): lambda v: Block(statements=v[1] or []),
+    ("stmt_list", ("stmt_list", "stmt")): _build_list,
+    ("stmt_list", ()): lambda v: [],
+    ("var_decl", ("primitive_decl",)): _passthrough,
+    ("var_decl", ("array_decl",)): _passthrough,
+    ("var_decl", ("stack_decl",)): _passthrough,
+    ("primitive_decl", ("primitive_type", "IDENTIFIER", "opt_init", "SEMICOLON")): _build_primitive_decl,
+    ("opt_init", ("ASSIGN", "expr")): lambda v: v[1],
+    ("opt_init", ()): lambda v: None,
+    ("primitive_type", ("INT",)): _passthrough,
+    ("primitive_type", ("INTEGER",)): _passthrough,
+    ("primitive_type", ("FLOAT",)): _passthrough,
+    ("primitive_type", ("STRING",)): _passthrough,
+    ("array_decl", ("ARRAY", "IDENTIFIER", "opt_array_size", "SEMICOLON")): _build_array_decl,
+    ("opt_array_size", ("LBRACKET", "INT_LIT", "RBRACKET")): lambda v: LiteralExpr(value=int(v[1].lexeme), token=v[1]),
+    ("opt_array_size", ()): lambda v: None,
+    ("stack_decl", ("STACK", "IDENTIFIER", "SEMICOLON")): _build_stack_decl,
+    ("type", ("primitive_type",)): _passthrough,
+    ("type", ("ARRAY",)): _passthrough,
+    ("type", ("STACK",)): _passthrough,
+    ("type", ("IDENTIFIER",)): _passthrough,
+    ("return_type", ("type",)): _passthrough,
+    ("return_type", ("VOID",)): _passthrough,
+    ("stmt", ("var_decl",)): _passthrough,
+    ("stmt", ("assign_stmt",)): _passthrough,
+    ("stmt", ("expr_stmt",)): _passthrough,
+    ("stmt", ("if_stmt",)): _passthrough,
+    ("stmt", ("do_while_stmt",)): _passthrough,
+    ("stmt", ("for_stmt",)): _passthrough,
+    ("stmt", ("return_stmt",)): _passthrough,
+    ("stmt", ("block",)): _passthrough,
+    ("assign_stmt", ("target", "ASSIGN", "expr", "SEMICOLON")): _build_assign_stmt,
+    ("expr_stmt", ("expr", "SEMICOLON")): _build_expr_stmt,
+    ("if_stmt", ("IF", "LPAREN", "expr", "RPAREN", "block", "opt_else")): _build_if_stmt,
+    ("opt_else", ("ELSE", "block")): lambda v: v[1],
+    ("opt_else", ()): lambda v: None,
+    ("do_while_stmt", ("DO", "block", "WHILE", "LPAREN", "expr", "RPAREN", "SEMICOLON")): _build_do_while_stmt,
+    ("for_stmt", ("FOR", "LPAREN", "for_init", "opt_expr", "SEMICOLON", "for_update", "RPAREN", "block")): _build_for_stmt,
+    ("for_init", ("primitive_decl",)): _passthrough,
+    ("for_init", ("assign_stmt",)): _passthrough,
+    ("for_init", ("SEMICOLON",)): lambda v: None,
+    ("opt_expr", ("expr",)): _passthrough,
+    ("opt_expr", ()): lambda v: None,
+    ("for_update", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("for_update", ()): lambda v: None,
+    ("return_stmt", ("RETURN", "opt_expr", "SEMICOLON")): _build_return_stmt,
+    ("func_kw", ("FUNC",)): _passthrough,
+    ("func_kw", ("FUNCTION",)): _passthrough,
+    ("func_kw", ("METHOD",)): _passthrough,
+    ("func_decl", ("func_kw", "return_type", "IDENTIFIER", "LPAREN", "opt_params", "RPAREN", "block")): _build_func_decl,
+    ("opt_params", ("param_list",)): _passthrough,
+    ("opt_params", ()): lambda v: [],
+    ("param_list", ("param_list", "COMMA", "param")): _build_comma_list,
+    ("param_list", ("param",)): lambda v: [v[0]],
+    ("param", ("type", "IDENTIFIER")): _build_param,
+    ("class_decl", ("CLASS", "IDENTIFIER", "opt_extends", "LBRACE", "class_members", "RBRACE")): _build_class_decl,
+    ("opt_extends", ("EXTENDS", "IDENTIFIER")): lambda v: v[1],
+    ("opt_extends", ()): lambda v: None,
+    ("class_members", ("class_members", "class_member")): _build_list,
+    ("class_members", ()): lambda v: [],
+    ("class_member", ("var_decl",)): _passthrough,
+    ("class_member", ("func_decl",)): _passthrough,
+    ("expr", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("expr", ("equality",)): _passthrough,
+    ("target", ("IDENTIFIER",)): _build_target,
+    ("target", ("target", "LBRACKET", "expr", "RBRACKET")): _build_target,
+    ("target", ("target", "DOT", "IDENTIFIER")): _build_target,
+    ("equality", ("equality", "EQUAL_EQUAL", "relational")): _build_binary,
+    ("equality", ("relational",)): _passthrough,
+    ("relational", ("relational", "GREATER", "additive")): _build_binary,
+    ("relational", ("additive",)): _passthrough,
+    ("additive", ("additive", "MINUS", "multiplicative")): _build_binary,
+    ("additive", ("multiplicative",)): _passthrough,
+    ("multiplicative", ("multiplicative", "STAR", "unary")): _build_binary,
+    ("multiplicative", ("multiplicative", "SLASH", "unary")): _build_binary,
+    ("multiplicative", ("unary",)): _passthrough,
+    ("unary", ("MINUS", "unary")): _build_unary,
+    ("unary", ("postfix",)): _passthrough,
+    ("postfix", ("postfix", "LBRACKET", "expr", "RBRACKET")): _build_postfix,
+    ("postfix", ("postfix", "DOT", "IDENTIFIER")): _build_postfix,
+    ("postfix", ("postfix", "LPAREN", "opt_args", "RPAREN")): _build_postfix,
+    ("postfix", ("primary",)): _passthrough,
+    ("opt_args", ("arg_list",)): _passthrough,
+    ("opt_args", ()): lambda v: [],
+    ("arg_list", ("arg_list", "COMMA", "expr")): _build_comma_list,
+    ("arg_list", ("expr",)): lambda v: [v[0]],
+    ("primary", ("INT_LIT",)): _build_primary,
+    ("primary", ("FLOAT_LIT",)): _build_primary,
+    ("primary", ("STRING_LIT",)): _build_primary,
+    ("primary", ("IDENTIFIER",)): _build_primary,
+    ("primary", ("obj_creation",)): _build_primary,
+    ("primary", ("LPAREN", "expr", "RPAREN")): _build_primary,
+    ("obj_creation", ("NEW", "IDENTIFIER", "LPAREN", "opt_args", "RPAREN")): _build_obj_creation,
+}
+
+
 def build_zara_rules() -> List[GrammarRule]:
     """Bottom-up BNF grammar for Zara aligned with TokenType names."""
-    raw: List[Tuple[str, Tuple[str, ...]]] = [
-        ("program", ("decl_list",)),
-        ("decl_list", ("decl_list", "decl")),
-        ("decl_list", ()),
-        ("decl", ("class_decl",)),
-        ("decl", ("func_decl",)),
-        ("decl", ("var_decl",)),
-        ("block", ("LBRACE", "stmt_list", "RBRACE")),
-        ("stmt_list", ("stmt_list", "stmt")),
-        ("stmt_list", ()),
-        ("var_decl", ("primitive_decl",)),
-        ("var_decl", ("array_decl",)),
-        ("var_decl", ("stack_decl",)),
-        ("primitive_decl", ("primitive_type", "IDENTIFIER", "opt_init", "SEMICOLON")),
-        ("opt_init", ("ASSIGN", "expr")),
-        ("opt_init", ()),
-        ("primitive_type", ("INT",)),
-        ("primitive_type", ("INTEGER",)),
-        ("primitive_type", ("FLOAT",)),
-        ("primitive_type", ("STRING",)),
-        ("array_decl", ("ARRAY", "IDENTIFIER", "opt_array_size", "SEMICOLON")),
-        ("opt_array_size", ("LBRACKET", "INT_LIT", "RBRACKET")),
-        ("opt_array_size", ()),
-        ("stack_decl", ("STACK", "IDENTIFIER", "SEMICOLON")),
-        ("type", ("primitive_type",)),
-        ("type", ("ARRAY",)),
-        ("type", ("STACK",)),
-        ("type", ("IDENTIFIER",)),
-        ("return_type", ("type",)),
-        ("return_type", ("VOID",)),
-        ("stmt", ("var_decl",)),
-        ("stmt", ("assign_stmt",)),
-        ("stmt", ("expr_stmt",)),
-        ("stmt", ("if_stmt",)),
-        ("stmt", ("do_while_stmt",)),
-        ("stmt", ("for_stmt",)),
-        ("stmt", ("return_stmt",)),
-        ("stmt", ("block",)),
-        ("assign_stmt", ("target", "ASSIGN", "expr", "SEMICOLON")),
-        ("expr_stmt", ("expr", "SEMICOLON")),
-        ("if_stmt", ("IF", "LPAREN", "expr", "RPAREN", "block", "opt_else")),
-        ("opt_else", ("ELSE", "block")),
-        ("opt_else", ()),
-        ("do_while_stmt", ("DO", "block", "WHILE", "LPAREN", "expr", "RPAREN", "SEMICOLON")),
-        ("for_stmt", ("FOR", "LPAREN", "for_init", "opt_expr", "SEMICOLON", "for_update", "RPAREN", "block")),
-        ("for_init", ("primitive_decl",)),
-        ("for_init", ("assign_stmt",)),
-        ("for_init", ("SEMICOLON",)),
-        ("opt_expr", ("expr",)),
-        ("opt_expr", ()),
-        ("for_update", ("target", "ASSIGN", "expr")),
-        ("for_update", ()),
-        ("return_stmt", ("RETURN", "opt_expr", "SEMICOLON")),
-        ("func_kw", ("FUNC",)),
-        ("func_kw", ("FUNCTION",)),
-        ("func_kw", ("METHOD",)),
-        ("func_decl", ("func_kw", "return_type", "IDENTIFIER", "LPAREN", "opt_params", "RPAREN", "block")),
-        ("opt_params", ("param_list",)),
-        ("opt_params", ()),
-        ("param_list", ("param_list", "COMMA", "param")),
-        ("param_list", ("param",)),
-        ("param", ("type", "IDENTIFIER")),
-        ("class_decl", ("CLASS", "IDENTIFIER", "opt_extends", "LBRACE", "class_members", "RBRACE")),
-        ("opt_extends", ("EXTENDS", "IDENTIFIER")),
-        ("opt_extends", ()),
-        ("class_members", ("class_members", "class_member")),
-        ("class_members", ()),
-        ("class_member", ("var_decl",)),
-        ("class_member", ("func_decl",)),
-        ("expr", ("target", "ASSIGN", "expr")),
-        ("expr", ("equality",)),
-        ("target", ("IDENTIFIER",)),
-        ("target", ("target", "LBRACKET", "expr", "RBRACKET")),
-        ("target", ("target", "DOT", "IDENTIFIER")),
-        ("equality", ("equality", "EQUAL_EQUAL", "relational")),
-        ("equality", ("relational",)),
-        ("relational", ("relational", "GREATER", "additive")),
-        ("relational", ("additive",)),
-        ("additive", ("additive", "MINUS", "multiplicative")),
-        ("additive", ("multiplicative",)),
-        ("multiplicative", ("multiplicative", "STAR", "unary")),
-        ("multiplicative", ("multiplicative", "SLASH", "unary")),
-        ("multiplicative", ("unary",)),
-        ("unary", ("MINUS", "unary")),
-        ("unary", ("postfix",)),
-        ("postfix", ("postfix", "LBRACKET", "expr", "RBRACKET")),
-        ("postfix", ("postfix", "DOT", "IDENTIFIER")),
-        ("postfix", ("postfix", "LPAREN", "opt_args", "RPAREN")),
-        ("postfix", ("primary",)),
-        ("opt_args", ("arg_list",)),
-        ("opt_args", ()),
-        ("arg_list", ("arg_list", "COMMA", "expr")),
-        ("arg_list", ("expr",)),
-        ("primary", ("INT_LIT",)),
-        ("primary", ("FLOAT_LIT",)),
-        ("primary", ("STRING_LIT",)),
-        ("primary", ("IDENTIFIER",)),
-        ("primary", ("obj_creation",)),
-        ("primary", ("LPAREN", "expr", "RPAREN")),
-        ("obj_creation", ("NEW", "IDENTIFIER", "LPAREN", "opt_args", "RPAREN")),
-    ]
-    return [GrammarRule(lhs=lhs, rhs=rhs) for lhs, rhs in raw]
+    return [GrammarRule(lhs=lhs, rhs=rhs) for lhs, rhs in _BUILDERS.keys()]
 
 
 def compute_first_and_follow(
@@ -284,7 +479,12 @@ def generate_slr_tables(
             transitions[(state_id, sym)] = state_to_id[frozen]
 
     productions: List[Production] = [
-        Production(index=idx, lhs=r.lhs, rhs=r.rhs, builder=_passthrough)
+        Production(
+            index=idx,
+            lhs=r.lhs,
+            rhs=r.rhs,
+            builder=_passthrough if idx == 0 else _BUILDERS[(r.lhs, r.rhs)],
+        )
         for idx, r in enumerate(augmented_rules)
     ]
 
