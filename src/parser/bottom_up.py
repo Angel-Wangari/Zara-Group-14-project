@@ -76,23 +76,25 @@ def _build_comma_list(values: List[Any]) -> List[Any]:
     return list(values[0]) + [values[2]]
 
 
-def _build_target(values: List[Any]) -> Node:
-    if len(values) == 1:
-        ident_tok: Token = values[0]
-        return VariableExpr(name=ident_tok.lexeme, token=ident_tok)
-    if len(values) == 4:
-        # (target, LBRACKET, expr, RBRACKET)
-        target_node, _, idx_expr, _ = values
-        tok = target_node.token if hasattr(target_node, "token") else values[1]
-        return IndexExpr(target=target_node, index=idx_expr, token=tok)
-    # (target, DOT, IDENTIFIER)
-    target_node, _, member_tok = values
-    return MemberExpr(obj=target_node, member=member_tok)
-
-
 def _build_binary(values: List[Any]) -> BinaryExpr:
     left, op_tok, right = values
     return BinaryExpr(left=left, operator=op_tok, right=right)
+
+
+def _is_assignable_target(node: Node) -> bool:
+    if isinstance(node, VariableExpr):
+        return True
+    if isinstance(node, (IndexExpr, MemberExpr)):
+        base = node.target if isinstance(node, IndexExpr) else node.obj
+        return _is_assignable_target(base)
+    return False
+
+
+def _build_assignment(values: List[Any]) -> AssignStmt:
+    target, assign_tok, value = values
+    if not _is_assignable_target(target):
+        raise BottomUpParseError("Invalid assignment target", assign_tok)
+    return AssignStmt(target=target, value=value, token=assign_tok)
 
 
 def _build_unary(values: List[Any]) -> UnaryExpr:
@@ -161,9 +163,8 @@ def _build_stack_decl(values: List[Any]) -> VarDecl:
 
 
 def _build_assign_stmt(values: List[Any]) -> AssignStmt:
-    # (target, ASSIGN, expr, SEMICOLON)
-    target_node, assign_tok, val_expr, _ = values
-    return AssignStmt(target=target_node, value=val_expr, token=assign_tok)
+    # (postfix, ASSIGN, expr, SEMICOLON)
+    return _build_assignment(values[:3])
 
 
 def _build_expr_stmt(values: List[Any]) -> ExprStmt:
@@ -267,7 +268,7 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("stmt", ("for_stmt",)): _passthrough,
     ("stmt", ("return_stmt",)): _passthrough,
     ("stmt", ("block",)): _passthrough,
-    ("assign_stmt", ("target", "ASSIGN", "expr", "SEMICOLON")): _build_assign_stmt,
+    ("assign_stmt", ("postfix", "ASSIGN", "expr", "SEMICOLON")): _build_assign_stmt,
     ("expr_stmt", ("expr", "SEMICOLON")): _build_expr_stmt,
     ("if_stmt", ("IF", "LPAREN", "expr", "RPAREN", "block", "opt_else")): _build_if_stmt,
     ("opt_else", ("ELSE", "block")): lambda v: v[1],
@@ -279,7 +280,7 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("for_init", ("SEMICOLON",)): lambda v: None,
     ("opt_expr", ("expr",)): _passthrough,
     ("opt_expr", ()): lambda v: None,
-    ("for_update", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("for_update", ("postfix", "ASSIGN", "expr")): _build_assignment,
     ("for_update", ()): lambda v: None,
     ("return_stmt", ("RETURN", "opt_expr", "SEMICOLON")): _build_return_stmt,
     ("func_kw", ("FUNC",)): _passthrough,
@@ -298,11 +299,8 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("class_members", ()): lambda v: [],
     ("class_member", ("var_decl",)): _passthrough,
     ("class_member", ("func_decl",)): _passthrough,
-    ("expr", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("expr", ("postfix", "ASSIGN", "expr")): _build_assignment,
     ("expr", ("equality",)): _passthrough,
-    ("target", ("IDENTIFIER",)): _build_target,
-    ("target", ("target", "LBRACKET", "expr", "RBRACKET")): _build_target,
-    ("target", ("target", "DOT", "IDENTIFIER")): _build_target,
     ("equality", ("equality", "EQUAL_EQUAL", "relational")): _build_binary,
     ("equality", ("relational",)): _passthrough,
     ("relational", ("relational", "GREATER", "additive")): _build_binary,
@@ -499,6 +497,10 @@ def generate_slr_tables(
             action_table[key] = new_act
         elif existing != new_act:
             conflicts.append((state_id, sym, existing, new_act))
+            if {existing[0], new_act[0]} == {"shift", "reduce"}:
+                action_table[key] = (
+                    existing if existing[0] == "shift" else new_act
+                )
 
     for (state_id, sym), target_id in transitions.items():
         if sym in nonterminals:
