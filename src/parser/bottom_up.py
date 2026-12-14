@@ -497,6 +497,10 @@ def generate_slr_tables(
             action_table[key] = new_act
         elif existing != new_act:
             conflicts.append((state_id, sym, existing, new_act))
+            if {existing[0], new_act[0]} == {"shift", "reduce"}:
+                action_table[key] = (
+                    existing if existing[0] == "shift" else new_act
+                )
 
     for (state_id, sym), target_id in transitions.items():
         if sym in nonterminals:

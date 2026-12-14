@@ -33,6 +33,10 @@ class TestBottomUpParser(unittest.TestCase):
         self.assertGreater(len(self.action_table), 0)
         self.assertGreater(len(self.goto_table), 0)
         self.assertEqual(len(self.conflicts), 1)
+        state, lookahead, first_action, second_action = self.conflicts[0]
+        self.assertEqual(lookahead, "SEMICOLON")
+        self.assertEqual({first_action[0], second_action[0]}, {"shift", "reduce"})
+        self.assertEqual(self.action_table[(state, lookahead)][0], "shift")
 
     def test_parses_variable_declaration_ast(self):
         tokens = [
