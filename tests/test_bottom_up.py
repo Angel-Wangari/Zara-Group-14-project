@@ -1,7 +1,16 @@
 import unittest
 
 from lexer.tokens import Token, TokenType
-from parser.ast_nodes import AssignStmt, BinaryExpr, LiteralExpr, Program, VarDecl, VariableExpr
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    IndexExpr,
+    LiteralExpr,
+    MemberExpr,
+    Program,
+    VarDecl,
+    VariableExpr,
+)
 from parser.bottom_up import (
     BottomUpParseError,
     LRParser,
@@ -23,7 +32,7 @@ class TestBottomUpParser(unittest.TestCase):
         self.assertGreater(len(self.productions), 50)
         self.assertGreater(len(self.action_table), 0)
         self.assertGreater(len(self.goto_table), 0)
-        self.assertEqual(len(self.conflicts), 3)
+        self.assertEqual(len(self.conflicts), 1)
 
     def test_parses_variable_declaration_ast(self):
         tokens = [
@@ -76,6 +85,59 @@ class TestBottomUpParser(unittest.TestCase):
             Token(TokenType.INT, "int", 1, 1),
             Token(TokenType.SEMICOLON, ";", 1, 4),
             Token(TokenType.EOF, "", 1, 5),
+        ]
+        with self.assertRaises(BottomUpParseError):
+            self.parser.parse(tokens)
+
+    def test_parses_member_and_index_expressions_and_assignments(self):
+        tokens = [
+            Token(TokenType.FUNC, "func", 1, 1),
+            Token(TokenType.VOID, "void", 1, 6),
+            Token(TokenType.IDENTIFIER, "main", 1, 11),
+            Token(TokenType.LPAREN, "(", 1, 15),
+            Token(TokenType.RPAREN, ")", 1, 16),
+            Token(TokenType.LBRACE, "{", 1, 18),
+            Token(TokenType.INT, "int", 2, 5),
+            Token(TokenType.IDENTIFIER, "x", 2, 9),
+            Token(TokenType.ASSIGN, "=", 2, 11),
+            Token(TokenType.IDENTIFIER, "car", 2, 13),
+            Token(TokenType.DOT, ".", 2, 16),
+            Token(TokenType.IDENTIFIER, "speed", 2, 17),
+            Token(TokenType.SEMICOLON, ";", 2, 22),
+            Token(TokenType.IDENTIFIER, "values", 3, 5),
+            Token(TokenType.LBRACKET, "[", 3, 11),
+            Token(TokenType.INT_LIT, "0", 3, 12),
+            Token(TokenType.RBRACKET, "]", 3, 13),
+            Token(TokenType.ASSIGN, "=", 3, 15),
+            Token(TokenType.IDENTIFIER, "car", 3, 17),
+            Token(TokenType.DOT, ".", 3, 20),
+            Token(TokenType.IDENTIFIER, "speed", 3, 21),
+            Token(TokenType.SEMICOLON, ";", 3, 26),
+            Token(TokenType.RBRACE, "}", 4, 1),
+            Token(TokenType.EOF, "", 4, 2),
+        ]
+
+        program = self.parser.parse(tokens)
+        function = program.declarations[0]
+        declaration, assignment = function.body.statements
+        self.assertIsInstance(declaration.initializer, MemberExpr)
+        self.assertIsInstance(assignment.target, IndexExpr)
+        self.assertIsInstance(assignment.value, MemberExpr)
+
+    def test_rejects_non_assignable_expression(self):
+        tokens = [
+            Token(TokenType.FUNC, "func", 1, 1),
+            Token(TokenType.VOID, "void", 1, 6),
+            Token(TokenType.IDENTIFIER, "main", 1, 11),
+            Token(TokenType.LPAREN, "(", 1, 15),
+            Token(TokenType.RPAREN, ")", 1, 16),
+            Token(TokenType.LBRACE, "{", 1, 18),
+            Token(TokenType.INT_LIT, "1", 2, 5),
+            Token(TokenType.ASSIGN, "=", 2, 7),
+            Token(TokenType.INT_LIT, "2", 2, 9),
+            Token(TokenType.SEMICOLON, ";", 2, 10),
+            Token(TokenType.RBRACE, "}", 3, 1),
+            Token(TokenType.EOF, "", 3, 2),
         ]
         with self.assertRaises(BottomUpParseError):
             self.parser.parse(tokens)
