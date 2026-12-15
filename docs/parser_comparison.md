@@ -41,7 +41,7 @@ The bottom-up generator reports one shift/reduce conflict, on `;` after `postfix
 
 For every valid program in `tests/test_parser_equivalence.py` (declarations, precedence, unary minus, assignment, if/else, for, do-while, functions, calls, classes with inheritance, nested blocks) both parsers produce an identical AST, compared node by node.
 
-One known difference: the bottom-up grammar has no rule for class-typed variables (`SportsCar car = new SportsCar();`), which the top-down parser accepts. It is recorded as an expected failure in the tests. Adding `object_decl -> IDENTIFIER IDENTIFIER opt_init SEMICOLON` to the bottom-up rules fixes it and adds no new conflicts.
+One known difference: the bottom-up grammar has no rule for class-typed variables (`SportsCar car = new SportsCar();`), which the top-down parser accepts. The test for it is skipped until the rule is added. Adding `object_decl -> IDENTIFIER IDENTIFIER opt_init SEMICOLON` to the bottom-up rules fixes it and adds no new conflicts.
 
 ## Conclusion
 
