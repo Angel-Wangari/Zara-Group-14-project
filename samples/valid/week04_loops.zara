@@ -1,0 +1,29 @@
+// Week 4 Sample: Loops in Zara
+func int sum_loops(int limit) {
+    int total = 0;
+
+    // For loop
+    for (int i = 0; i < limit; i = i + 1) {
+        total = total + i;
+    }
+
+    // While loop
+    int j = 0;
+    while (j < limit) {
+        total = total + j;
+        j = j + 1;
+    }
+
+    // Do-while loop
+    int k = 0;
+    do {
+        total = total + k;
+        k = k + 1;
+    } while (k < limit);
+
+    return total;
+}
+
+func void main() {
+    int res = sum_loops(5);
+}
