@@ -90,6 +90,25 @@ obj_creation   = "new" , ID , "(" , [ arg_list ] , ")" ;
 
 Array access `a[i]`, member access `obj.field`, and function/method calls `f(x)` / `obj.m(x)` are all handled by the `postfix` rule.
 
+### Bottom-up parser conflict resolution
+
+The original SLR table had three conflicts:
+
+* **Shift/reduce on `;`:** after `postfix "=" expression`, the parser can shift
+  the semicolon to finish `assign_stmt`, or reduce the input to an assignment
+  expression that can begin `expr_stmt`. The ACTION table resolves this by
+  preferring **shift**, yielding the direct `AssignStmt` form.
+* **Reduce/reduce on `.` and `[`:** an identifier could reduce as either
+  `target` (for an assignment left side) or `primary` (for an expression), and
+  both paths could continue with member or index access. The bottom-up grammar
+  now uses `postfix` for both expressions and assignment left sides, removing
+  these overlapping reductions. It then validates that an assignment target
+  is a variable, member access, or index access; calls and other non-assignable
+  expressions are rejected.
+
+After this factoring, the generated table reports only the semicolon
+shift/reduce conflict described above.
+
 ---
 
 ## 6. Statements
