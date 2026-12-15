@@ -105,20 +105,37 @@ def _build_unary(values: List[Any]) -> UnaryExpr:
 def _build_postfix(values: List[Any]) -> Node:
     if len(values) == 1:
         return values[0]
-    if len(values) == 4:
-        # (postfix, LBRACKET, expr, RBRACKET)
-        base, _, idx_expr, _ = values
-        tok = base.token if hasattr(base, "token") else values[1]
-        return IndexExpr(target=base, index=idx_expr, token=tok)
-    if len(values) == 3:
-        # (postfix, DOT, IDENTIFIER)
-        base, _, member_tok = values
-        return MemberExpr(obj=base, member=member_tok)
-    # (postfix, LPAREN, opt_args, RPAREN)
-    callee, lparen_tok, args, _ = values
-    tok = callee.token if hasattr(callee, "token") else lparen_tok
-    return CallExpr(callee=callee, arguments=args or [], token=tok)
 
+    base = values[0]
+    operator_tok = values[1]
+
+    if operator_tok.type == TokenType.LBRACKET:
+        _, bracket_tok, index_expr, _ = values
+
+        return IndexExpr(
+            target=base,
+            index=index_expr,
+            token=bracket_tok,
+        )
+
+    if operator_tok.type == TokenType.DOT:
+        _, _, member_tok = values
+
+        return MemberExpr(
+            obj=base,
+            member=member_tok,
+        )
+
+    if operator_tok.type == TokenType.LPAREN:
+        _, lparen_tok, args, _ = values
+
+        return CallExpr(
+            callee=base,
+            arguments=args or [],
+            token=lparen_tok,
+        )
+
+    raise ValueError(f"Unsupported postfix operator: {operator_tok.type}")
 
 def _build_primary(values: List[Any]) -> Node:
     if len(values) == 3:
@@ -221,12 +238,12 @@ def _build_param(values: List[Any]) -> Param:
 
 def _build_class_decl(values: List[Any]) -> ClassDecl:
     # (CLASS, IDENTIFIER, opt_extends, LBRACE, class_members, RBRACE)
-    class_tok, name_tok, parent_tok, _, members, _ = values
+    _, name_tok, parent_tok, _, members, _ = values
+
     return ClassDecl(
         name=name_tok,
         parent=parent_tok,
         members=members or [],
-        token=class_tok,
     )
 
 
@@ -284,8 +301,6 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("for_update", ()): lambda v: None,
     ("return_stmt", ("RETURN", "opt_expr", "SEMICOLON")): _build_return_stmt,
     ("func_kw", ("FUNC",)): _passthrough,
-    ("func_kw", ("FUNCTION",)): _passthrough,
-    ("func_kw", ("METHOD",)): _passthrough,
     ("func_decl", ("func_kw", "return_type", "IDENTIFIER", "LPAREN", "opt_params", "RPAREN", "block")): _build_func_decl,
     ("opt_params", ("param_list",)): _passthrough,
     ("opt_params", ()): lambda v: [],
