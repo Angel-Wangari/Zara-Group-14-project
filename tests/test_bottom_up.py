@@ -146,6 +146,42 @@ class TestBottomUpParser(unittest.TestCase):
         with self.assertRaises(BottomUpParseError):
             self.parser.parse(tokens)
 
+    def test_error_recovery_skips_bad_statement_and_continues(self):
+        # First statement is invalid (`int ;`), second statement (`int ok = 5;`) is valid
+        tokens = [
+            Token(TokenType.INT, "int", 1, 1),
+            Token(TokenType.SEMICOLON, ";", 1, 4),
+            Token(TokenType.INT, "int", 2, 1),
+            Token(TokenType.IDENTIFIER, "ok", 2, 5),
+            Token(TokenType.ASSIGN, "=", 2, 8),
+            Token(TokenType.INT_LIT, "5", 2, 10),
+            Token(TokenType.SEMICOLON, ";", 2, 11),
+            Token(TokenType.EOF, "", 2, 12),
+        ]
+        ast, errors = self.parser.parse_with_recovery(tokens)
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], BottomUpParseError)
+        self.assertIsInstance(ast, Program)
+
+    def test_error_recovery_handles_multiple_errors_in_function(self):
+        tokens = [
+            Token(TokenType.FUNC, "func", 1, 1),
+            Token(TokenType.VOID, "void", 1, 6),
+            Token(TokenType.IDENTIFIER, "main", 1, 11),
+            Token(TokenType.LPAREN, "(", 1, 15),
+            Token(TokenType.RPAREN, ")", 1, 16),
+            Token(TokenType.LBRACE, "{", 1, 18),
+            Token(TokenType.INT, "int", 2, 5),
+            Token(TokenType.SEMICOLON, ";", 2, 8),
+            Token(TokenType.INT, "int", 3, 5),
+            Token(TokenType.SEMICOLON, ";", 3, 8),
+            Token(TokenType.RBRACE, "}", 4, 1),
+            Token(TokenType.EOF, "", 4, 2),
+        ]
+        ast, errors = self.parser.parse_with_recovery(tokens)
+        self.assertGreaterEqual(len(errors), 1)
+        self.assertIsNotNone(ast)
+
 
 if __name__ == "__main__":
     unittest.main()
