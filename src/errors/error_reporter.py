@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from src.semantic.errors import SemanticError
+
 
 class ErrorPhase(Enum):
     LEXICAL = "lexical"
@@ -15,12 +17,16 @@ class CompilerDiagnostic:
     message: str
     line: int
     column: Optional[int] = None
+    error_type: Optional[str] = None
 
     def __str__(self) -> str:
         location = f"line {self.line}"
         if self.column is not None:
             location += f", column {self.column}"
-        return f"{self.phase.value} error at {location}: {self.message}"
+        error = f"{self.phase.value} error"
+        if self.error_type is not None:
+            error += f" [{self.error_type}]"
+        return f"{error} at {location}: {self.message}"
 
 
 class ErrorReporter:
@@ -35,8 +41,9 @@ class ErrorReporter:
         message: str,
         line: int,
         column: Optional[int] = None,
+        error_type: Optional[str] = None,
     ) -> CompilerDiagnostic:
-        diagnostic = CompilerDiagnostic(phase, message, line, column)
+        diagnostic = CompilerDiagnostic(phase, message, line, column, error_type)
         self.diagnostics.append(diagnostic)
         return diagnostic
 
@@ -48,6 +55,17 @@ class ErrorReporter:
 
     def semantic(self, message: str, line: int, column: Optional[int] = None):
         return self.report(ErrorPhase.SEMANTIC, message, line, column)
+
+    def semantic_error(self, error: SemanticError) -> CompilerDiagnostic:
+        if not isinstance(error, SemanticError):
+            raise TypeError("semantic_error() expects a SemanticError")
+        return self.report(
+            ErrorPhase.SEMANTIC,
+            error.message,
+            error.line,
+            error.column,
+            type(error).__name__,
+        )
 
     def has_errors(self) -> bool:
         return bool(self.diagnostics)

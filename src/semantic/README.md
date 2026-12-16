@@ -191,3 +191,11 @@ call `self.generic_visit(node)` to continue walking its children.
 
 The base class provides traversal only; it does not yet perform type or
 declaration checks.
+
+## 12. Semantic Errors
+
+`src/semantic/errors.py` defines `SemanticError` and typed subclasses for
+type mismatches, undeclared symbols, and redeclarations. Each error stores its
+message and source line, with an optional column. `ErrorReporter.semantic_error`
+converts these exceptions into collected semantic diagnostics while preserving
+the concrete error type and source location.
