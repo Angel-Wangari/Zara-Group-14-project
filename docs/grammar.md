@@ -34,13 +34,15 @@ block          = "{" { statement } "}" ;
 ---
 
 ## 4. Declarations
-All variables must be explicitly typed upon declaration. Primitives may be optionally initialized; arrays may optionally declare a fixed integer size; stacks are dynamically sized.
+All variables must be explicitly typed upon declaration. Primitives may be optionally initialized; arrays may optionally declare a fixed integer size; stacks are dynamically sized. A variable may also be declared with a user-defined class as its type.
 
 ```ebnf
-var_decl       = primitive_decl | array_decl | stack_decl ;
+var_decl       = primitive_decl | object_decl | array_decl | stack_decl ;
 
 primitive_decl = primitive_type , ID , [ "=" , expression ] , ";" ;
 primitive_type = "int" | "float" | "string" ;
+
+object_decl    = ID , ID , [ "=" , expression ] , ";" ;
 
 array_decl     = "array" , ID , [ "[" , INT_LIT , "]" ] , ";" ;
 stack_decl     = "stack" , ID , ";" ;
@@ -49,7 +51,7 @@ type           = primitive_type | "array" | "stack" | ID ;
 return_type    = type | "void" ;
 ```
 
----
+In an `object_decl` the first `ID` is the class name and the second is the variable name, for example `SportsCar car = new SportsCar();` or `Vehicle v;`. A statement that starts with two identifiers in a row is always an `object_decl`, so it never clashes with an expression or assignment statement.
 
 ## 5. Expressions
 Zara supports six operators ordered from **lowest to highest precedence**. Unary minus binds tighter than all binary operators. Parentheses `( )` may be used to override precedence.
