@@ -177,3 +177,17 @@ The Scope Management module provides a structured way of handling variable visib
 It supports global and local scopes, parent scope lookup, variable shadowing, scope entry and exit, and duplicate declaration prevention.
 
 Its integration with the Symbol Table provides a foundation for semantic analysis in the Zara compiler.
+
+## 11. Semantic Analyzer Visitor
+
+`src/semantic/type_checker.py` provides the base `SemanticAnalyzer` visitor
+for AST nodes produced by the recursive-descent and bottom-up parsers. Call
+`analyze(program)` to traverse a program. The default visitor recursively walks
+AST-valued fields and lists, and ignores tokens and scalar values.
+
+Subclasses can implement methods such as `visit_VarDecl(node)` to add
+node-specific behavior. A node-specific method controls traversal of that node;
+call `self.generic_visit(node)` to continue walking its children.
+
+The base class provides traversal only; it does not yet perform type or
+declaration checks.
