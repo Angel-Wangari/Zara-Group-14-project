@@ -3,7 +3,7 @@
 Zara has two parsers that build the same AST from the same tokens.
 
 - **Top-down:** hand-written recursive descent (`src/parser/recursive_descent.py`, `expr_assign.py`, `parse_functions.py`).
-- **Bottom-up:** table-driven SLR(1) parser (`src/parser/bottom_up.py`). The grammar is a list of rules, the ACTION and GOTO tables are generated from it (95 productions, 162 states), and one small driver loop (`LRParser`) reads the tables.
+- **Bottom-up:** table-driven SLR(1) parser (`src/parser/bottom_up.py`). The grammar is a list of rules, the ACTION and GOTO tables are generated from it (97 productions, 168 states), and one small driver loop (`LRParser`) reads the tables.
 
 Choose one from the command line:
 
@@ -41,8 +41,7 @@ The bottom-up generator reports one shift/reduce conflict, on `;` after `postfix
 
 For every valid program in `tests/test_parser_equivalence.py` (declarations, precedence, unary minus, assignment, if/else, for, do-while, functions, calls, classes with inheritance, nested blocks) both parsers produce an identical AST, compared node by node.
 
-One known difference: the bottom-up grammar has no rule for class-typed variables (`SportsCar car = new SportsCar();`), which the top-down parser accepts. The test for it is skipped until the rule is added. Adding `object_decl -> IDENTIFIER IDENTIFIER opt_init SEMICOLON` to the bottom-up rules fixes it and adds no new conflicts.
-
+Class-typed variables (`SportsCar car = new SportsCar();`) are handled by the `object_decl` rule in both parsers, and the equivalence test for them passes.
 ## Conclusion
 
 Recursive descent is easier to write, read and debug, and gives better error messages, so it suits a small language like Zara. The bottom-up parser needs more setup but handles a wider class of grammars, makes left recursion natural, and its table construction exposes ambiguities in the grammar before any program is parsed. Having both, and checking that they agree, is also a useful test of the grammar itself.
