@@ -76,23 +76,25 @@ def _build_comma_list(values: List[Any]) -> List[Any]:
     return list(values[0]) + [values[2]]
 
 
-def _build_target(values: List[Any]) -> Node:
-    if len(values) == 1:
-        ident_tok: Token = values[0]
-        return VariableExpr(name=ident_tok.lexeme, token=ident_tok)
-    if len(values) == 4:
-        # (target, LBRACKET, expr, RBRACKET)
-        target_node, _, idx_expr, _ = values
-        tok = target_node.token if hasattr(target_node, "token") else values[1]
-        return IndexExpr(target=target_node, index=idx_expr, token=tok)
-    # (target, DOT, IDENTIFIER)
-    target_node, _, member_tok = values
-    return MemberExpr(obj=target_node, member=member_tok)
-
-
 def _build_binary(values: List[Any]) -> BinaryExpr:
     left, op_tok, right = values
     return BinaryExpr(left=left, operator=op_tok, right=right)
+
+
+def _is_assignable_target(node: Node) -> bool:
+    if isinstance(node, VariableExpr):
+        return True
+    if isinstance(node, (IndexExpr, MemberExpr)):
+        base = node.target if isinstance(node, IndexExpr) else node.obj
+        return _is_assignable_target(base)
+    return False
+
+
+def _build_assignment(values: List[Any]) -> AssignStmt:
+    target, assign_tok, value = values
+    if not _is_assignable_target(target):
+        raise BottomUpParseError("Invalid assignment target", assign_tok)
+    return AssignStmt(target=target, value=value, token=assign_tok)
 
 
 def _build_unary(values: List[Any]) -> UnaryExpr:
@@ -103,20 +105,37 @@ def _build_unary(values: List[Any]) -> UnaryExpr:
 def _build_postfix(values: List[Any]) -> Node:
     if len(values) == 1:
         return values[0]
-    if len(values) == 4:
-        # (postfix, LBRACKET, expr, RBRACKET)
-        base, _, idx_expr, _ = values
-        tok = base.token if hasattr(base, "token") else values[1]
-        return IndexExpr(target=base, index=idx_expr, token=tok)
-    if len(values) == 3:
-        # (postfix, DOT, IDENTIFIER)
-        base, _, member_tok = values
-        return MemberExpr(obj=base, member=member_tok)
-    # (postfix, LPAREN, opt_args, RPAREN)
-    callee, lparen_tok, args, _ = values
-    tok = callee.token if hasattr(callee, "token") else lparen_tok
-    return CallExpr(callee=callee, arguments=args or [], token=tok)
 
+    base = values[0]
+    operator_tok = values[1]
+
+    if operator_tok.type == TokenType.LBRACKET:
+        _, bracket_tok, index_expr, _ = values
+
+        return IndexExpr(
+            target=base,
+            index=index_expr,
+            token=bracket_tok,
+        )
+
+    if operator_tok.type == TokenType.DOT:
+        _, _, member_tok = values
+
+        return MemberExpr(
+            obj=base,
+            member=member_tok,
+        )
+
+    if operator_tok.type == TokenType.LPAREN:
+        _, lparen_tok, args, _ = values
+
+        return CallExpr(
+            callee=base,
+            arguments=args or [],
+            token=lparen_tok,
+        )
+
+    raise ValueError(f"Unsupported postfix operator: {operator_tok.type}")
 
 def _build_primary(values: List[Any]) -> Node:
     if len(values) == 3:
@@ -161,9 +180,8 @@ def _build_stack_decl(values: List[Any]) -> VarDecl:
 
 
 def _build_assign_stmt(values: List[Any]) -> AssignStmt:
-    # (target, ASSIGN, expr, SEMICOLON)
-    target_node, assign_tok, val_expr, _ = values
-    return AssignStmt(target=target_node, value=val_expr, token=assign_tok)
+    # (postfix, ASSIGN, expr, SEMICOLON)
+    return _build_assignment(values[:3])
 
 
 def _build_expr_stmt(values: List[Any]) -> ExprStmt:
@@ -220,12 +238,12 @@ def _build_param(values: List[Any]) -> Param:
 
 def _build_class_decl(values: List[Any]) -> ClassDecl:
     # (CLASS, IDENTIFIER, opt_extends, LBRACE, class_members, RBRACE)
-    class_tok, name_tok, parent_tok, _, members, _ = values
+    _, name_tok, parent_tok, _, members, _ = values
+
     return ClassDecl(
         name=name_tok,
         parent=parent_tok,
         members=members or [],
-        token=class_tok,
     )
 
 
@@ -269,7 +287,7 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("stmt", ("for_stmt",)): _passthrough,
     ("stmt", ("return_stmt",)): _passthrough,
     ("stmt", ("block",)): _passthrough,
-    ("assign_stmt", ("target", "ASSIGN", "expr", "SEMICOLON")): _build_assign_stmt,
+    ("assign_stmt", ("postfix", "ASSIGN", "expr", "SEMICOLON")): _build_assign_stmt,
     ("expr_stmt", ("expr", "SEMICOLON")): _build_expr_stmt,
     ("if_stmt", ("IF", "LPAREN", "expr", "RPAREN", "block", "opt_else")): _build_if_stmt,
     ("opt_else", ("ELSE", "block")): lambda v: v[1],
@@ -281,12 +299,10 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("for_init", ("SEMICOLON",)): lambda v: None,
     ("opt_expr", ("expr",)): _passthrough,
     ("opt_expr", ()): lambda v: None,
-    ("for_update", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("for_update", ("postfix", "ASSIGN", "expr")): _build_assignment,
     ("for_update", ()): lambda v: None,
     ("return_stmt", ("RETURN", "opt_expr", "SEMICOLON")): _build_return_stmt,
     ("func_kw", ("FUNC",)): _passthrough,
-    ("func_kw", ("FUNCTION",)): _passthrough,
-    ("func_kw", ("METHOD",)): _passthrough,
     ("func_decl", ("func_kw", "return_type", "IDENTIFIER", "LPAREN", "opt_params", "RPAREN", "block")): _build_func_decl,
     ("opt_params", ("param_list",)): _passthrough,
     ("opt_params", ()): lambda v: [],
@@ -300,11 +316,8 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("class_members", ()): lambda v: [],
     ("class_member", ("var_decl",)): _passthrough,
     ("class_member", ("func_decl",)): _passthrough,
-    ("expr", ("target", "ASSIGN", "expr")): lambda v: AssignStmt(target=v[0], value=v[2], token=v[1]),
+    ("expr", ("postfix", "ASSIGN", "expr")): _build_assignment,
     ("expr", ("equality",)): _passthrough,
-    ("target", ("IDENTIFIER",)): _build_target,
-    ("target", ("target", "LBRACKET", "expr", "RBRACKET")): _build_target,
-    ("target", ("target", "DOT", "IDENTIFIER")): _build_target,
     ("equality", ("equality", "EQUAL_EQUAL", "relational")): _build_binary,
     ("equality", ("relational",)): _passthrough,
     ("relational", ("relational", "GREATER", "additive")): _build_binary,
@@ -501,6 +514,10 @@ def generate_slr_tables(
             action_table[key] = new_act
         elif existing != new_act:
             conflicts.append((state_id, sym, existing, new_act))
+            if {existing[0], new_act[0]} == {"shift", "reduce"}:
+                action_table[key] = (
+                    existing if existing[0] == "shift" else new_act
+                )
 
     for (state_id, sym), target_id in transitions.items():
         if sym in nonterminals:
@@ -533,6 +550,7 @@ class LRParser:
         self.productions = productions
         self.action_table = action_table
         self.goto_table = goto_table
+        self.errors: List[BottomUpParseError] = []
 
     @staticmethod
     def _token_symbol(token: Token) -> str:
@@ -540,7 +558,48 @@ class LRParser:
             return "$"
         return token.type.name
 
-    def parse(self, tokens: List[Token]) -> Any:
+    def _recover_from_error(
+        self,
+        tokens: List[Token],
+        idx: int,
+        state_stack: List[int],
+        value_stack: List[Any],
+    ) -> int:
+        """Panic-mode error recovery: skip to a synchronizing token and unwind stacks."""
+        sync_tokens = {TokenType.SEMICOLON, TokenType.RBRACE, TokenType.EOF}
+
+        # Advance past the offending token if it's not EOF
+        if idx < len(tokens) and tokens[idx].type != TokenType.EOF:
+            idx += 1
+
+        # Skip until a synchronizing token
+        while idx < len(tokens) and tokens[idx].type not in sync_tokens:
+            idx += 1
+
+        # Consume trailing semicolon so parsing resumes at the next statement
+        if idx < len(tokens) and tokens[idx].type == TokenType.SEMICOLON:
+            idx += 1
+
+        if idx >= len(tokens):
+            return idx
+
+        next_symbol = self._token_symbol(tokens[idx])
+
+        # Unwind state_stack (and value_stack) until a valid action exists for next_symbol
+        while len(state_stack) > 1 and (state_stack[-1], next_symbol) not in self.action_table:
+            state_stack.pop()
+            if value_stack:
+                value_stack.pop()
+
+        return idx
+
+    def parse_with_recovery(self, tokens: List[Token]) -> Tuple[Any, List[BottomUpParseError]]:
+        """Parse tokens with panic-mode error recovery, returning (ast, errors)."""
+        ast = self.parse(tokens, recover=True)
+        return ast, list(self.errors)
+
+    def parse(self, tokens: List[Token], recover: bool = False) -> Any:
+        self.errors = []
         state_stack: List[int] = [0]
         value_stack: List[Any] = []
         idx = 0
@@ -552,10 +611,17 @@ class LRParser:
             action = self.action_table.get((state, symbol))
 
             if action is None:
-                raise BottomUpParseError(
+                err = BottomUpParseError(
                     f"Unexpected token {token.type.name} ({token.lexeme!r}) in state {state}",
                     token,
                 )
+                self.errors.append(err)
+                if not recover:
+                    raise err
+                if token.type == TokenType.EOF:
+                    break
+                idx = self._recover_from_error(tokens, idx, state_stack, value_stack)
+                continue
 
             kind, payload = action
 
@@ -571,13 +637,25 @@ class LRParser:
                     del state_stack[-pop_count:]
                     del value_stack[-pop_count:]
 
-                ast_val = prod.builder(popped_values)
+                try:
+                    ast_val = prod.builder(popped_values)
+                except BottomUpParseError as err:
+                    self.errors.append(err)
+                    if not recover:
+                        raise
+                    ast_val = None
                 goto_state = self.goto_table[(state_stack[-1], prod.lhs)]
                 state_stack.append(goto_state)
                 value_stack.append(ast_val)
             elif kind == "accept":
                 return value_stack[-1] if value_stack else None
             else:
-                raise BottomUpParseError(f"Unknown parser action {kind!r}", token)
+                err = BottomUpParseError(f"Unknown parser action {kind!r}", token)
+                self.errors.append(err)
+                if not recover:
+                    raise err
+                idx += 1
 
+        if recover:
+            return value_stack[-1] if value_stack else None
         raise BottomUpParseError("Unexpected end of token stream")
