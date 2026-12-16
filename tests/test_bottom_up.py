@@ -1,7 +1,15 @@
 import unittest
 
 from lexer.tokens import Token, TokenType
-from parser.ast_nodes import AssignStmt, BinaryExpr, LiteralExpr, Program, VarDecl, VariableExpr
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    LiteralExpr,
+    NewExpr,
+    Program,
+    VarDecl,
+    VariableExpr,
+)
 from parser.bottom_up import (
     BottomUpParseError,
     LRParser,
@@ -23,7 +31,7 @@ class TestBottomUpParser(unittest.TestCase):
         self.assertGreater(len(self.productions), 50)
         self.assertGreater(len(self.action_table), 0)
         self.assertGreater(len(self.goto_table), 0)
-        self.assertEqual(len(self.conflicts), 3)
+        self.assertEqual(len(self.conflicts), 5)
 
     def test_parses_variable_declaration_ast(self):
         tokens = [
@@ -38,6 +46,26 @@ class TestBottomUpParser(unittest.TestCase):
         decl = program.declarations[0]
         self.assertIsInstance(decl, VarDecl)
         self.assertEqual(decl.name.lexeme, "count")
+
+    def test_parses_object_variable_declaration(self):
+        tokens = [
+            Token(TokenType.IDENTIFIER, "SportsCar", 1, 1),
+            Token(TokenType.IDENTIFIER, "car", 1, 11),
+            Token(TokenType.ASSIGN, "=", 1, 15),
+            Token(TokenType.NEW, "new", 1, 17),
+            Token(TokenType.IDENTIFIER, "SportsCar", 1, 21),
+            Token(TokenType.LPAREN, "(", 1, 30),
+            Token(TokenType.RPAREN, ")", 1, 31),
+            Token(TokenType.SEMICOLON, ";", 1, 32),
+            Token(TokenType.EOF, "", 1, 33),
+        ]
+        program = self.parser.parse(tokens)
+        self.assertIsInstance(program, Program)
+        decl = program.declarations[0]
+        self.assertIsInstance(decl, VarDecl)
+        self.assertEqual(decl.var_type.lexeme, "SportsCar")
+        self.assertEqual(decl.name.lexeme, "car")
+        self.assertIsInstance(decl.initializer, NewExpr)
 
     def test_parses_function_with_assignment_and_expression(self):
         tokens = [
