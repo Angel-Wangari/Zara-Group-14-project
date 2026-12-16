@@ -260,6 +260,8 @@ _BUILDERS: Dict[Tuple[str, Tuple[str, ...]], Callable[[List[Any]], Any]] = {
     ("var_decl", ("primitive_decl",)): _passthrough,
     ("var_decl", ("array_decl",)): _passthrough,
     ("var_decl", ("stack_decl",)): _passthrough,
+    ("var_decl", ("object_decl",)): _passthrough,
+    ("object_decl", ("IDENTIFIER", "IDENTIFIER", "opt_init", "SEMICOLON")): _build_primitive_decl,
     ("primitive_decl", ("primitive_type", "IDENTIFIER", "opt_init", "SEMICOLON")): _build_primitive_decl,
     ("opt_init", ("ASSIGN", "expr")): lambda v: v[1],
     ("opt_init", ()): lambda v: None,
