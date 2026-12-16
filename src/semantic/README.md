@@ -177,3 +177,28 @@ The Scope Management module provides a structured way of handling variable visib
 It supports global and local scopes, parent scope lookup, variable shadowing, scope entry and exit, and duplicate declaration prevention.
 
 Its integration with the Symbol Table provides a foundation for semantic analysis in the Zara compiler.
+
+## 11. Semantic Pass Pipeline
+
+`SemanticAnalyzer` in `src/semantic/type_checker.py` coordinates the semantic
+passes for parser-produced programs:
+
+1. Predeclare global variables, classes, fields, and function signatures so
+   forward references can be resolved.
+2. Visit declarations and function bodies using `ScopeManager` for nested
+   variable scopes.
+3. Check expression and assignment types, function calls, and return values.
+
+`FunctionValidator` in `src/semantic/function_validator.py` owns function
+signatures and validates call arguments, duplicate parameters, and non-void
+return paths. A semantic error is raised immediately; when an `ErrorReporter`
+is supplied to `SemanticAnalyzer`, the error is also recorded before being
+re-raised.
+
+## 12. Semantic Errors
+
+`src/semantic/errors.py` defines `SemanticError` and typed subclasses for type
+mismatches, undeclared symbols, redeclarations, and function validation errors.
+Each error stores its message and source line, with an optional column.
+`ErrorReporter.semantic_error` converts these exceptions into collected
+semantic diagnostics while preserving the concrete error type and location.

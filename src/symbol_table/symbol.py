@@ -47,9 +47,16 @@ class Symbol:
     line: Optional[int] = None
     params: list = field(default_factory=list)
     parent_class: Optional[str] = None
+    type_name: Optional[str] = None
 
     def type_label(self) -> str:
         """Readable type: 'integer', 'array<integer>[5]', 'stack<string>', '-'."""
+
+        if self.data_type is None:
+            type_name = self.type_name or "-"
+            if type_name == "array" and self.size is not None:
+                return f"array[{self.size}]"
+            return type_name
 
         data_type = (
             self.data_type.value if self.data_type else "-"
@@ -59,7 +66,7 @@ class Symbol:
             if self.element_type:
                 data_type += f"<{self.element_type.value}>"
 
-        if self.data_type == DataType.ARRAY:
+        if self.data_type == DataType.ARRAY and self.size is not None:
             data_type += f"[{self.size}]"
 
         return data_type
