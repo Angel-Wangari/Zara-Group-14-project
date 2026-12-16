@@ -178,24 +178,27 @@ It supports global and local scopes, parent scope lookup, variable shadowing, sc
 
 Its integration with the Symbol Table provides a foundation for semantic analysis in the Zara compiler.
 
-## 11. Semantic Analyzer Visitor
+## 11. Semantic Pass Pipeline
 
-`src/semantic/type_checker.py` provides the base `SemanticAnalyzer` visitor
-for AST nodes produced by the recursive-descent and bottom-up parsers. Call
-`analyze(program)` to traverse a program. The default visitor recursively walks
-AST-valued fields and lists, and ignores tokens and scalar values.
+`SemanticAnalyzer` in `src/semantic/type_checker.py` coordinates the semantic
+passes for parser-produced programs:
 
-Subclasses can implement methods such as `visit_VarDecl(node)` to add
-node-specific behavior. A node-specific method controls traversal of that node;
-call `self.generic_visit(node)` to continue walking its children.
+1. Predeclare global variables, classes, fields, and function signatures so
+   forward references can be resolved.
+2. Visit declarations and function bodies using `ScopeManager` for nested
+   variable scopes.
+3. Check expression and assignment types, function calls, and return values.
 
-The base class provides traversal only; it does not yet perform type or
-declaration checks.
+`FunctionValidator` in `src/semantic/function_validator.py` owns function
+signatures and validates call arguments, duplicate parameters, and non-void
+return paths. A semantic error is raised immediately; when an `ErrorReporter`
+is supplied to `SemanticAnalyzer`, the error is also recorded before being
+re-raised.
 
 ## 12. Semantic Errors
 
-`src/semantic/errors.py` defines `SemanticError` and typed subclasses for
-type mismatches, undeclared symbols, and redeclarations. Each error stores its
-message and source line, with an optional column. `ErrorReporter.semantic_error`
-converts these exceptions into collected semantic diagnostics while preserving
-the concrete error type and source location.
+`src/semantic/errors.py` defines `SemanticError` and typed subclasses for type
+mismatches, undeclared symbols, redeclarations, and function validation errors.
+Each error stores its message and source line, with an optional column.
+`ErrorReporter.semantic_error` converts these exceptions into collected
+semantic diagnostics while preserving the concrete error type and location.

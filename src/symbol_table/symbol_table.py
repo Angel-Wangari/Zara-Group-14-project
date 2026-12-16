@@ -112,7 +112,11 @@ class SymbolTable:
         if not isinstance(symbol.kind, Kind):
             raise SymbolTableError("Invalid symbol kind")
 
-        if symbol.kind in (Kind.VARIABLE, Kind.PARAMETER) and symbol.data_type is None:
+        if (
+            symbol.kind in (Kind.VARIABLE, Kind.PARAMETER)
+            and symbol.data_type is None
+            and symbol.type_name is None
+        ):
             raise SymbolTableError(
                 f"Symbol '{symbol.name}' requires a data type"
             )
@@ -123,6 +127,9 @@ class SymbolTable:
             )
 
         if symbol.kind == Kind.CLASS:
+            return
+
+        if symbol.data_type is None and symbol.type_name is not None:
             return
 
         if not isinstance(symbol.data_type, DataType):
@@ -148,6 +155,8 @@ class SymbolTable:
 
     def _check_value(self, symbol: Symbol, value: Any) -> Any:
         dtype = symbol.data_type
+        if dtype is None:
+            return value
 
         if dtype == DataType.INTEGER:
             if isinstance(value, int) and not isinstance(value, bool):

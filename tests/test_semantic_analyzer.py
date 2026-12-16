@@ -11,8 +11,16 @@ class RecordingAnalyzer(SemanticAnalyzer):
     def __init__(self):
         self.visited = []
 
-    def generic_visit(self, node: Node) -> None:
+    def visit(self, node: Node):
         self.visited.append(type(node).__name__)
+        return super().visit(node)
+
+    def _infer_type(self, node):
+        if node is not None:
+            self.visited.append(type(node).__name__)
+        return super()._infer_type(node)
+
+    def generic_visit(self, node: Node) -> None:
         super().generic_visit(node)
 
 
@@ -20,6 +28,9 @@ class TestSemanticAnalyzer(unittest.TestCase):
     def test_traverses_recursive_descent_ast_nodes(self):
         source = """
             int global = 1;
+            array values[10];
+            Car car = new Car();
+            func void print(int value) { return; }
             class Car {
                 int speed;
                 func void move(int delta) {
@@ -57,10 +68,9 @@ class TestSemanticAnalyzer(unittest.TestCase):
 
         analyzer.analyze(tree)
 
-        self.assertEqual(
-            analyzer.visited,
-            ["Program", "VarDecl", "BinaryExpr", "LiteralExpr", "LiteralExpr"],
-        )
+        self.assertIn("Program", analyzer.visited)
+        self.assertIn("BinaryExpr", analyzer.visited)
+        self.assertEqual(analyzer.visited.count("LiteralExpr"), 4)
 
     def test_node_specific_visitor_can_override_dispatch(self):
         class LiteralAnalyzer(SemanticAnalyzer):
@@ -69,6 +79,7 @@ class TestSemanticAnalyzer(unittest.TestCase):
 
             def visit_LiteralExpr(self, node):
                 self.values.append(node.value)
+                return super().visit_LiteralExpr(node)
 
         tree = Parser(Lexer("int answer = 42;").tokenize()).parse()
         analyzer = LiteralAnalyzer()

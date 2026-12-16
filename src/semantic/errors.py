@@ -60,3 +60,7 @@ class RedeclarationError(SemanticError):
         if previous_line is not None:
             message += f" (previously declared at line {previous_line})"
         super().__init__(message, line, column)
+
+
+class FunctionValidationError(SemanticError):
+    """Raised when a function declaration, call, or return is invalid."""

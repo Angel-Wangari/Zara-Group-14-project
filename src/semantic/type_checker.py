@@ -1,26 +1,81 @@
 from dataclasses import fields
-from typing import Any
+from typing import Any, Optional
 
-from parser.ast_nodes import Node
+from lexer.tokens import Token, TokenType
+from parser.ast_nodes import (
+    AssignStmt,
+    BinaryExpr,
+    Block,
+    CallExpr,
+    ClassDecl,
+    DoWhileStmt,
+    ExprStmt,
+    ForStmt,
+    FuncDecl,
+    IfStmt,
+    IndexExpr,
+    LiteralExpr,
+    MemberExpr,
+    NewExpr,
+    Node,
+    Program,
+    ReturnStmt,
+    UnaryExpr,
+    VarDecl,
+    VariableExpr,
+)
+from src.semantic.errors import (
+    FunctionValidationError,
+    RedeclarationError,
+    SemanticError,
+    TypeMismatchError,
+    UndeclaredSymbolError,
+)
+from src.semantic.function_validator import FunctionSignature, FunctionValidator
+from src.semantic.scope_manager import ScopeManager
+from src.symbol_table.symbol import DataType, Kind, Symbol
+
+
+_DATA_TYPES = {
+    "int": DataType.INTEGER,
+    "integer": DataType.INTEGER,
+    "float": DataType.FLOAT,
+    "string": DataType.STRING,
+    "array": DataType.ARRAY,
+    "stack": DataType.STACK,
+}
 
 
 class SemanticAnalyzer:
-    """Base visitor for traversing the parser's abstract syntax tree."""
+    """Runs declaration, function-validation, and type-checking passes."""
+
+    def __init__(self, reporter=None):
+        self.reporter = reporter
+        self._reset()
 
     def analyze(self, node: Node) -> None:
-        """Visit an AST root, typically a Program returned by a parser."""
-        self.visit(node)
+        """Run semantic passes on a parser-produced program."""
+        if not isinstance(node, Node):
+            raise TypeError("analyze() expects an AST Node")
+
+        self._reset()
+        try:
+            if isinstance(node, Program):
+                self._prepare_program(node)
+            self.visit(node)
+        except SemanticError as error:
+            reporter = getattr(self, "reporter", None)
+            if reporter is not None:
+                reporter.semantic_error(error)
+            raise
 
     def visit(self, node: Node) -> Any:
-        """Dispatch to a node-specific visitor, falling back to generic traversal."""
         if not isinstance(node, Node):
             raise TypeError("visit() expects an AST Node")
-
         visitor = getattr(self, f"visit_{type(node).__name__}", self.generic_visit)
         return visitor(node)
 
     def generic_visit(self, node: Node) -> None:
-        """Visit AST children in node fields while leaving tokens and values untouched."""
         for field in fields(node):
             self._visit_child(getattr(node, field.name))
 
@@ -30,3 +85,529 @@ class SemanticAnalyzer:
         elif isinstance(value, (list, tuple)):
             for item in value:
                 self._visit_child(item)
+
+    def _reset(self) -> None:
+        self.scope_manager = ScopeManager()
+        self.function_validator = FunctionValidator()
+        self._classes: dict[str, ClassDecl] = {}
+        self._class_fields: dict[str, dict[str, Symbol]] = {}
+        self._current_function = None
+        self._current_class = None
+
+    def _prepare_program(self, program: Program) -> None:
+        top_level_names: dict[str, Token] = {}
+        for declaration in program.declarations:
+            name_token = self._declaration_name(declaration)
+            if name_token is None:
+                continue
+            previous = top_level_names.get(name_token.lexeme)
+            if previous is not None:
+                raise RedeclarationError(
+                    name_token.lexeme,
+                    name_token.line,
+                    name_token.column,
+                    previous.line,
+                )
+            top_level_names[name_token.lexeme] = name_token
+            if isinstance(declaration, ClassDecl):
+                self._classes[name_token.lexeme] = declaration
+
+        for class_name, declaration in self._classes.items():
+            if declaration.parent is not None and declaration.parent.lexeme not in self._classes:
+                raise UndeclaredSymbolError(
+                    declaration.parent.lexeme,
+                    declaration.parent.line,
+                    declaration.parent.column,
+                )
+            self._prepare_class(class_name, declaration)
+
+        for declaration in program.declarations:
+            if isinstance(declaration, VarDecl):
+                symbol = self._make_symbol(
+                    declaration.var_type,
+                    declaration.name,
+                    Kind.VARIABLE,
+                    declaration.array_size,
+                )
+                self.scope_manager.define(symbol)
+            elif isinstance(declaration, FuncDecl):
+                self._validate_function_types(declaration)
+                self.function_validator.register(declaration)
+
+    def _prepare_class(self, class_name: str, declaration: ClassDecl) -> None:
+        fields: dict[str, Symbol] = {}
+        member_names: dict[str, Token] = {}
+        methods = []
+        for member in declaration.members:
+            name_token = self._declaration_name(member)
+            if name_token is None:
+                continue
+            previous = member_names.get(name_token.lexeme)
+            if previous is not None:
+                raise RedeclarationError(
+                    name_token.lexeme,
+                    name_token.line,
+                    name_token.column,
+                    previous.line,
+                )
+            member_names[name_token.lexeme] = name_token
+            if isinstance(member, VarDecl):
+                fields[name_token.lexeme] = self._make_symbol(
+                    member.var_type,
+                    member.name,
+                    Kind.VARIABLE,
+                    member.array_size,
+                )
+            elif isinstance(member, FuncDecl):
+                self._validate_function_types(member)
+                methods.append(member)
+
+        self._class_fields[class_name] = fields
+        for method in methods:
+            self.function_validator.register(method, owner=class_name)
+
+    @staticmethod
+    def _declaration_name(node: Node) -> Optional[Token]:
+        if isinstance(node, (VarDecl, FuncDecl, ClassDecl)):
+            return node.name
+        return None
+
+    def _validate_function_types(self, declaration: FuncDecl) -> None:
+        self._type_name(declaration.return_type, allow_void=True)
+        for parameter in declaration.params:
+            self._type_name(parameter.param_type)
+
+    def _type_name(self, token: Token, allow_void: bool = False) -> str:
+        if token.type == TokenType.VOID:
+            if allow_void:
+                return "void"
+            raise TypeMismatchError(
+                "a value type",
+                "void",
+                token.line,
+                token.column,
+                context="declaration",
+            )
+        name = _normalize_type(token.lexeme)
+        if name not in _DATA_TYPES and name not in self._classes:
+            raise UndeclaredSymbolError(name, token.line, token.column)
+        return name
+
+    def _make_symbol(
+        self,
+        type_token: Token,
+        name_token: Token,
+        kind: Kind,
+        array_size: Optional[Node] = None,
+    ) -> Symbol:
+        type_name = self._type_name(type_token)
+        size = None
+        size_value = _constant_integer(array_size)
+        if type_name == "array" and isinstance(array_size, LiteralExpr):
+            if size_value is None:
+                raise TypeMismatchError(
+                    "integer array size",
+                    _literal_type(array_size.value),
+                    array_size.token.line,
+                    array_size.token.column,
+                    context="array declaration",
+                )
+        if type_name == "array" and size_value is not None:
+            if size_value <= 0:
+                raise TypeMismatchError(
+                    "positive array size",
+                    str(size_value),
+                    _node_token(array_size).line,
+                    _node_token(array_size).column,
+                    context="array declaration",
+                )
+            size = size_value
+        data_type = _DATA_TYPES.get(type_name)
+        if type_name in ("array", "stack"):
+            data_type = None
+        return Symbol(
+            name=name_token.lexeme,
+            kind=kind,
+            data_type=data_type,
+            size=size,
+            line=name_token.line,
+            type_name=None if data_type is not None else type_name,
+        )
+
+    def visit_Program(self, node: Program) -> None:
+        for declaration in node.declarations:
+            if isinstance(declaration, VarDecl):
+                self._check_initializer(declaration)
+            else:
+                self.visit(declaration)
+
+    def visit_ClassDecl(self, node: ClassDecl) -> None:
+        class_name = node.name.lexeme
+        previous_class = self._current_class
+        self._current_class = class_name
+        self.scope_manager.enter_scope(f"class:{class_name}")
+        try:
+            for member in node.members:
+                if isinstance(member, VarDecl):
+                    self._define_symbol(self._class_fields[class_name][member.name.lexeme])
+            for member in node.members:
+                if isinstance(member, VarDecl):
+                    self._check_initializer(member)
+                else:
+                    self.visit(member)
+        finally:
+            self.scope_manager.exit_scope()
+            self._current_class = previous_class
+
+    def visit_FuncDecl(self, node: FuncDecl) -> None:
+        owner = self._current_class
+        signature = self.function_validator.lookup(node.name.lexeme, owner)
+        if signature is None:
+            raise FunctionValidationError(
+                f"Function '{node.name.lexeme}' has no registered signature",
+                node.name.line,
+                node.name.column,
+            )
+        previous_function = self._current_function
+        self._current_function = signature
+        self.scope_manager.enter_scope(f"function:{node.name.lexeme}")
+        try:
+            for parameter in node.params:
+                symbol = self._make_symbol(
+                    parameter.param_type,
+                    parameter.name,
+                    Kind.PARAMETER,
+                )
+                self._define_symbol(symbol)
+            self._visit_block(node.body, create_scope=False)
+            self.function_validator.validate_definition(node, signature)
+        finally:
+            self.scope_manager.exit_scope()
+            self._current_function = previous_function
+
+    def visit_Block(self, node: Block) -> None:
+        self._visit_block(node, create_scope=True)
+
+    def _visit_block(self, node: Block, create_scope: bool) -> None:
+        if create_scope:
+            self.scope_manager.enter_scope("block")
+        try:
+            for statement in node.statements:
+                self.visit(statement)
+        finally:
+            if create_scope:
+                self.scope_manager.exit_scope()
+
+    def visit_VarDecl(self, node: VarDecl) -> None:
+        symbol = self._make_symbol(node.var_type, node.name, Kind.VARIABLE, node.array_size)
+        self._define_symbol(symbol)
+        self._check_initializer(node)
+
+    def _check_initializer(self, node: VarDecl) -> None:
+        symbol = self.scope_manager.lookup(node.name.lexeme)
+        if symbol is None:
+            symbol = self._class_fields.get(self._current_class or "", {}).get(
+                node.name.lexeme
+            )
+        if symbol is None:
+            raise UndeclaredSymbolError(
+                node.name.lexeme,
+                node.name.line,
+                node.name.column,
+            )
+
+        if node.array_size is not None:
+            size_type = self._infer_type(node.array_size)
+            self._require_compatible(
+                "integer",
+                size_type,
+                node.array_size,
+                "array size",
+            )
+        if node.initializer is not None:
+            actual_type = self._infer_type(node.initializer)
+            self._require_compatible(
+                _symbol_type(symbol),
+                actual_type,
+                node.initializer,
+                f"initializer for '{node.name.lexeme}'",
+            )
+
+    def _define_symbol(self, symbol: Symbol) -> None:
+        current_scope = self.scope_manager.current_scope()
+        previous = current_scope.lookup_local(symbol.name)
+        if previous is not None:
+            raise RedeclarationError(
+                symbol.name,
+                symbol.line or 1,
+                previous_line=previous.line,
+            )
+        self.scope_manager.define(symbol)
+
+    def visit_AssignStmt(self, node: AssignStmt) -> None:
+        expected = self._infer_type(node.target)
+        actual = self._infer_type(node.value)
+        self._require_compatible(expected, actual, node.value, "assignment")
+
+    def visit_ExprStmt(self, node: ExprStmt) -> None:
+        self._infer_type(node.expression)
+
+    def visit_IfStmt(self, node: IfStmt) -> None:
+        self._require_condition(node.condition)
+        self.visit(node.then_block)
+        if node.else_block is not None:
+            self.visit(node.else_block)
+
+    def visit_ForStmt(self, node: ForStmt) -> None:
+        self.scope_manager.enter_scope("for")
+        try:
+            if node.init is not None:
+                self.visit(node.init)
+            if node.condition is not None:
+                self._require_condition(node.condition)
+            if node.update is not None:
+                self.visit(node.update)
+            self.visit(node.body)
+        finally:
+            self.scope_manager.exit_scope()
+
+    def visit_DoWhileStmt(self, node: DoWhileStmt) -> None:
+        self.visit(node.body)
+        self._require_condition(node.condition)
+
+    def visit_ReturnStmt(self, node: ReturnStmt) -> None:
+        if self._current_function is None:
+            raise FunctionValidationError(
+                "Return statement is not inside a function",
+                node.token.line,
+                node.token.column,
+            )
+        actual_type = self._infer_type(node.value) if node.value is not None else None
+        self.function_validator.validate_return(
+            self._current_function,
+            actual_type,
+            node.token.line,
+            node.token.column,
+        )
+
+    def _require_condition(self, expression: Node) -> None:
+        actual = self._infer_type(expression)
+        self._require_compatible("boolean", actual, expression, "condition")
+
+    def _infer_type(self, node: Optional[Node]) -> str:
+        if node is None:
+            return "void"
+        return self.visit(node)
+
+    def visit_LiteralExpr(self, node: LiteralExpr) -> str:
+        return _literal_type(node.value)
+
+    def visit_VariableExpr(self, node: VariableExpr) -> str:
+        symbol = self.scope_manager.lookup(node.name)
+        if symbol is None:
+            raise UndeclaredSymbolError(node.name, node.token.line, node.token.column)
+        return _symbol_type(symbol)
+
+    def visit_UnaryExpr(self, node: UnaryExpr) -> str:
+        operand_type = self._infer_type(node.operand)
+        if operand_type not in ("integer", "float"):
+            raise TypeMismatchError(
+                "integer or float",
+                operand_type,
+                node.operator.line,
+                node.operator.column,
+                context="unary minus",
+            )
+        return operand_type
+
+    def visit_BinaryExpr(self, node: BinaryExpr) -> str:
+        return self._infer_binary_type(node)
+
+    def visit_IndexExpr(self, node: IndexExpr) -> str:
+        target_type = self._infer_type(node.target)
+        if target_type not in ("array", "stack", "unknown"):
+            raise TypeMismatchError(
+                "array or stack",
+                target_type,
+                node.token.line,
+                node.token.column,
+                context="indexing",
+            )
+        index_type = self._infer_type(node.index)
+        self._require_compatible("integer", index_type, node.index, "index")
+        return "unknown"
+
+    def visit_MemberExpr(self, node: MemberExpr) -> str:
+        owner = self._infer_type(node.obj)
+        member = self._class_fields.get(owner, {}).get(node.member.lexeme)
+        if member is None:
+            raise UndeclaredSymbolError(
+                node.member.lexeme,
+                node.member.line,
+                node.member.column,
+            )
+        return _symbol_type(member)
+
+    def visit_CallExpr(self, node: CallExpr) -> str:
+        return self._infer_call_type(node)
+
+    def visit_NewExpr(self, node: NewExpr) -> str:
+        class_name = node.class_name.lexeme
+        if class_name not in self._classes:
+            raise UndeclaredSymbolError(
+                class_name,
+                node.class_name.line,
+                node.class_name.column,
+            )
+        for argument in node.arguments:
+            self._infer_type(argument)
+        return class_name
+
+    def _infer_binary_type(self, node: BinaryExpr) -> str:
+        left_type = self._infer_type(node.left)
+        right_type = self._infer_type(node.right)
+        operator_type = node.operator.type
+
+        if operator_type == TokenType.EQUAL_EQUAL:
+            if not _is_compatible(left_type, right_type):
+                raise TypeMismatchError(
+                    left_type,
+                    right_type,
+                    node.operator.line,
+                    node.operator.column,
+                    context="equality comparison",
+                )
+            return "boolean"
+        if operator_type == TokenType.GREATER:
+            if left_type not in ("integer", "float") or right_type not in (
+                "integer",
+                "float",
+            ):
+                raise TypeMismatchError(
+                    "numeric operands",
+                    f"{left_type} and {right_type}",
+                    node.operator.line,
+                    node.operator.column,
+                    context="comparison",
+                )
+            return "boolean"
+        if left_type not in ("integer", "float") or right_type not in (
+            "integer",
+            "float",
+        ):
+            raise TypeMismatchError(
+                "numeric operands",
+                f"{left_type} and {right_type}",
+                node.operator.line,
+                node.operator.column,
+                context="arithmetic",
+            )
+        if operator_type == TokenType.SLASH or "float" in (left_type, right_type):
+            return "float"
+        return "integer"
+
+    def _infer_call_type(self, node: CallExpr) -> str:
+        owner = None
+        if isinstance(node.callee, VariableExpr):
+            name = node.callee.name
+        elif isinstance(node.callee, MemberExpr):
+            owner = self._infer_type(node.callee.obj)
+            name = node.callee.member.lexeme
+        else:
+            raise FunctionValidationError(
+                "Call target is not a function or method",
+                node.token.line,
+                node.token.column,
+            )
+
+        signature = self.function_validator.lookup(name, owner)
+        if signature is None:
+            raise UndeclaredSymbolError(name, node.token.line, node.token.column)
+        argument_types = [self._infer_type(argument) for argument in node.arguments]
+        self.function_validator.validate_call(
+            signature,
+            argument_types,
+            node.token.line,
+            node.token.column,
+        )
+        return signature.return_type
+
+    def _require_compatible(
+        self,
+        expected: str,
+        actual: str,
+        node: Node,
+        context: str,
+    ) -> None:
+        if not _is_compatible(expected, actual):
+            token = _node_token(node)
+            raise TypeMismatchError(
+                expected,
+                actual,
+                token.line,
+                token.column,
+                context=context,
+            )
+
+
+def _normalize_type(type_name: str) -> str:
+    if type_name in ("int", "integer"):
+        return "integer"
+    return type_name
+
+
+def _literal_type(value: Any) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "float"
+    if isinstance(value, str):
+        return "string"
+    raise TypeError(f"Unsupported literal value: {type(value).__name__}")
+
+
+def _constant_integer(node: Optional[Node]) -> Optional[int]:
+    if isinstance(node, LiteralExpr) and isinstance(node.value, int) and not isinstance(node.value, bool):
+        return node.value
+    if (
+        isinstance(node, UnaryExpr)
+        and node.operator.type == TokenType.MINUS
+        and isinstance(node.operand, LiteralExpr)
+        and isinstance(node.operand.value, int)
+        and not isinstance(node.operand.value, bool)
+    ):
+        return -node.operand.value
+    return None
+
+
+def _is_compatible(expected: str, actual: str) -> bool:
+    return (
+        expected == actual
+        or (expected == "float" and actual == "integer")
+        or expected == "unknown"
+        or actual == "unknown"
+    )
+
+
+def _symbol_type(symbol: Symbol) -> str:
+    if symbol.data_type is not None:
+        return symbol.data_type.value
+    return symbol.type_name or "unknown"
+
+
+def _node_token(node: Node) -> Token:
+    if isinstance(node, (LiteralExpr, VariableExpr, IndexExpr, CallExpr)):
+        return node.token
+    if isinstance(node, UnaryExpr):
+        return node.operator
+    if isinstance(node, BinaryExpr):
+        return node.operator
+    if isinstance(node, MemberExpr):
+        return node.member
+    if isinstance(node, NewExpr):
+        return node.class_name
+    if isinstance(node, ReturnStmt):
+        return node.token
+    raise TypeError(f"AST node has no source token: {type(node).__name__}")
