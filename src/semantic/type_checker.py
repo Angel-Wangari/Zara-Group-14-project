@@ -345,6 +345,17 @@ class SemanticAnalyzer:
         self.scope_manager.define(symbol)
 
     def visit_AssignStmt(self, node: AssignStmt) -> None:
+        # Only expressions that refer to writable storage can be assignment targets.
+        if not isinstance(node.target, (VariableExpr, IndexExpr, MemberExpr)):
+            token = _node_token(node.target)
+            raise TypeMismatchError(
+                "assignable target (variable, array index, or member)",
+                type(node.target).__name__,
+                token.line,
+                token.column,
+                context="assignment target",
+            )
+
         expected = self._infer_type(node.target)
         actual = self._infer_type(node.value)
         self._require_compatible(expected, actual, node.value, "assignment")
@@ -410,7 +421,7 @@ class SemanticAnalyzer:
 
     def visit_UnaryExpr(self, node: UnaryExpr) -> str:
         operand_type = self._infer_type(node.operand)
-        if operand_type not in ("integer", "float"):
+        if operand_type not in ("integer", "float", "unknown"):
             raise TypeMismatchError(
                 "integer or float",
                 operand_type,
@@ -418,6 +429,7 @@ class SemanticAnalyzer:
                 node.operator.column,
                 context="unary minus",
             )
+        # Preserve uncertainty when the indexed element's type is not known.
         return operand_type
 
     def visit_BinaryExpr(self, node: BinaryExpr) -> str:
@@ -469,7 +481,7 @@ class SemanticAnalyzer:
         operator_type = node.operator.type
 
         if operator_type == TokenType.EQUAL_EQUAL:
-            if not _is_compatible(left_type, right_type):
+            if not _are_comparable(left_type, right_type):
                 raise TypeMismatchError(
                     left_type,
                     right_type,
@@ -478,10 +490,10 @@ class SemanticAnalyzer:
                     context="equality comparison",
                 )
             return "boolean"
+
         if operator_type == TokenType.GREATER:
-            if left_type not in ("integer", "float") or right_type not in (
-                "integer",
-                "float",
+            if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
+                right_type
             ):
                 raise TypeMismatchError(
                     "numeric operands",
@@ -491,9 +503,9 @@ class SemanticAnalyzer:
                     context="comparison",
                 )
             return "boolean"
-        if left_type not in ("integer", "float") or right_type not in (
-            "integer",
-            "float",
+
+        if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
+            right_type
         ):
             raise TypeMismatchError(
                 "numeric operands",
@@ -502,6 +514,11 @@ class SemanticAnalyzer:
                 node.operator.column,
                 context="arithmetic",
             )
+
+        # If either operand is unknown (for example, an array element whose
+        # element type is not tracked), the result cannot be inferred safely.
+        if "unknown" in (left_type, right_type):
+            return "unknown"
         if operator_type == TokenType.SLASH or "float" in (left_type, right_type):
             return "float"
         return "integer"
@@ -580,6 +597,19 @@ def _constant_integer(node: Optional[Node]) -> Optional[int]:
     ):
         return -node.operand.value
     return None
+
+
+def _is_numeric_or_unknown(type_name: str) -> bool:
+    return type_name in ("integer", "float", "unknown")
+
+
+def _are_comparable(left: str, right: str) -> bool:
+    """Return whether equality comparison is valid in either operand order."""
+    if "unknown" in (left, right):
+        return True
+    if left in ("integer", "float") and right in ("integer", "float"):
+        return True
+    return left == right
 
 
 def _is_compatible(expected: str, actual: str) -> bool:
