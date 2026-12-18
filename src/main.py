@@ -3,8 +3,10 @@ import sys
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parent
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+ROOT_DIR = SRC_DIR.parent
+for path in (str(ROOT_DIR), str(SRC_DIR)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
 # Import everything through the same root (src on sys.path) so the lexer
 # and both parsers share one TokenType enum
@@ -14,6 +16,8 @@ from parser.ast_printer import print_ast
 from parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
 from parser.recursive_descent import Parser
 from parser.trace import TracingLRParser
+from src.semantic.errors import SemanticError
+from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
 
 LINE = "-" * 65
 
@@ -37,6 +41,15 @@ def parse_bottom_up(tokens, trace=False):
         print(LINE)
         return ast, errors
     return LRParser(productions, action_table, goto_table).parse_with_recovery(tokens)
+
+
+def run_semantic_analysis(ast, reporter):
+    analyzer = ExtendedSemanticAnalyzer(reporter)
+    try:
+        analyzer.analyze(ast)
+    except SemanticError:
+        return False
+    return not reporter.has_errors()
 
 
 def build_arg_parser():
@@ -71,7 +84,7 @@ def main():
 
     if not file_path.exists():
         print(f"Error: File '{file_path}' not found.")
-        return
+        return 1
     if args.trace and args.parser != "bottomup":
         print("Note: --trace only applies to --parser bottomup; ignoring it.")
 
@@ -79,7 +92,7 @@ def main():
         source = file_path.read_text(encoding="utf-8")
     except OSError as error:
         print(f"Error reading file: {error}")
-        return
+        return 1
 
     reporter = ErrorReporter()
     lexer = Lexer(source, reporter)
@@ -95,7 +108,7 @@ def main():
     if reporter.has_errors():
         print("\nLexical errors:")
         reporter.print_all()
-        return
+        return 1
     print("\nLexical analysis completed.")
 
     name = "bottom-up (SLR)" if args.parser == "bottomup" else "top-down (recursive descent)"
@@ -111,12 +124,21 @@ def main():
         print("Syntax errors:")
         for error in errors:
             print(f"  {error}")
-        return
+        return 1
 
     print_ast(ast)
     print(LINE)
     print("Syntax analysis completed.")
 
+    print(f"\nSemantic analysis: {file_path}")
+    print(LINE)
+    if not run_semantic_analysis(ast, reporter):
+        print("Semantic errors:")
+        reporter.print_all()
+        return 1
+    print("Semantic analysis completed (0 errors).")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

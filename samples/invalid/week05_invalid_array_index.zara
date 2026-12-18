@@ -1,0 +1,4 @@
+func void main() {
+    array scores[3];
+    scores["zero"] = 10;
+}
