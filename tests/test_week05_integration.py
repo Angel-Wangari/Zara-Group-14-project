@@ -1,0 +1,78 @@
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+MAIN_PY = ROOT_DIR / "src" / "main.py"
+
+
+def run_compiler(sample_rel_path: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(MAIN_PY), str(ROOT_DIR / sample_rel_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+class TestWeek05SemanticIntegration(unittest.TestCase):
+    def test_valid_semantic_core_has_zero_errors(self):
+        result = run_compiler("samples/valid/week05_semantic_core.zara")
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        self.assertIn("Semantic analysis completed (0 errors).", result.stdout)
+
+    def test_valid_semantic_collections_oop_has_zero_errors(self):
+        result = run_compiler("samples/valid/week05_semantic_collections_oop.zara")
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        self.assertIn("Semantic analysis completed (0 errors).", result.stdout)
+
+    def test_invalid_samples_report_expected_semantic_errors(self):
+        cases = [
+            (
+                "samples/invalid/week05_type_mismatch.zara",
+                "semantic error [TypeMismatchError] at line 2, column 13: "
+                "Type mismatch in initializer for 'x': expected integer, got string",
+            ),
+            (
+                "samples/invalid/week05_undeclared_variable.zara",
+                "semantic error [UndeclaredSymbolError] at line 2, column 13: "
+                "Undeclared symbol 'missingVar'",
+            ),
+            (
+                "samples/invalid/week05_duplicate_declaration.zara",
+                "semantic error [RedeclarationError] at line 3: "
+                "Redeclaration of symbol 'x' (previously declared at line 2)",
+            ),
+            (
+                "samples/invalid/week05_wrong_arg_count.zara",
+                "semantic error [FunctionValidationError] at line 6, column 16: "
+                "Function 'add' expects 2 argument(s), got 1",
+            ),
+            (
+                "samples/invalid/week05_wrong_arg_type.zara",
+                "semantic error [TypeMismatchError] at line 6, column 16: "
+                "Type mismatch in argument 2 to 'add': expected integer, got string",
+            ),
+            (
+                "samples/invalid/week05_invalid_array_index.zara",
+                "semantic error [TypeMismatchError] at line 3, column 12: "
+                "Type mismatch in index: expected integer, got string",
+            ),
+            (
+                "samples/invalid/week05_stack_violation.zara",
+                "semantic error [TypeMismatchError] at line 3, column 18: "
+                "Type mismatch in indexing: expected array, got stack",
+            ),
+        ]
+
+        for sample_path, expected_error in cases:
+            with self.subTest(sample=sample_path):
+                result = run_compiler(sample_path)
+                self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
+                self.assertIn("Semantic errors:", result.stdout)
+                self.assertIn(expected_error, result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,16 @@
+int globalCount = 10;
+
+func int add(int a, int b) {
+    return a - b;
+}
+
+func void main() {
+    int x = 5;
+    float y = 2.5;
+    int sum = add(x, globalCount);
+    if (sum > 10) {
+        int x = 20;
+        sum = x - 1;
+    }
+    y = sum;
+}

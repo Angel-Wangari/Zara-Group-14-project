@@ -1,0 +1,4 @@
+func void main() {
+    stack items;
+    int x = items[0];
+}

@@ -1,0 +1,25 @@
+class Vehicle {
+    int speed;
+    func void start() {
+        speed = 0;
+    }
+}
+
+class SportsCar extends Vehicle {
+    int turbo;
+    func void boost(int amount) {
+        turbo = amount;
+    }
+}
+
+func void main() {
+    array scores[3];
+    scores[0] = 10;
+    scores[1] = 20;
+    int first = scores[0];
+
+    stack history;
+    SportsCar car = new SportsCar();
+    car.start();
+    car.boost(first);
+}

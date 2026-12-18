@@ -1,0 +1,7 @@
+func int add(int a, int b) {
+    return a - b;
+}
+
+func void main() {
+    int r = add(1);
+}
