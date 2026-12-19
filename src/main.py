@@ -18,6 +18,7 @@ from parser.recursive_descent import Parser
 from parser.trace import TracingLRParser
 from src.semantic.errors import SemanticError
 from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
+from src.translation.sdt import SDTTranslator
 
 LINE = "-" * 65
 
@@ -137,6 +138,15 @@ def main():
         reporter.print_all()
         return 1
     print("Semantic analysis completed (0 errors).")
+
+    print(f"\nSyntax-directed translation: {file_path}")
+    print(LINE)
+    translator = SDTTranslator()
+    translator.translate(ast)
+    code = translator.format_code()
+    if code:
+        print(code)
+    print("Syntax-directed translation completed.")
     return 0
 
 

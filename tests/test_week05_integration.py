@@ -21,6 +21,9 @@ class TestWeek05SemanticIntegration(unittest.TestCase):
         result = run_compiler("samples/valid/week05_semantic_core.zara")
         self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn("Semantic analysis completed (0 errors).", result.stdout)
+        self.assertIn("Syntax-directed translation:", result.stdout)
+        self.assertIn("t1 = a - b", result.stdout)
+        self.assertIn("Syntax-directed translation completed.", result.stdout)
 
     def test_valid_semantic_collections_oop_has_zero_errors(self):
         result = run_compiler("samples/valid/week05_semantic_collections_oop.zara")
@@ -72,6 +75,7 @@ class TestWeek05SemanticIntegration(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
                 self.assertIn("Semantic errors:", result.stdout)
                 self.assertIn(expected_error, result.stdout)
+                self.assertNotIn("Syntax-directed translation:", result.stdout)
 
 
 if __name__ == "__main__":
