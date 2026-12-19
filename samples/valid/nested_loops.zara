@@ -1,0 +1,19 @@
+func int accumulate_grid(int rows, int columns) {
+    int total = 0;
+
+    for (int row = rows; row > 0; row = row - 1) {
+        for (int column = columns; column > 0; column = column - 1) {
+            int repeats = 2;
+            do {
+                total = total - row * column;
+                repeats = repeats - 1;
+            } while (repeats > 0);
+        }
+    }
+
+    return total;
+}
+
+func void main() {
+    int total = accumulate_grid(3, 4);
+}

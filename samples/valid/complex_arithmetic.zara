@@ -1,0 +1,8 @@
+func float evaluate_expression(int a, int b, int c, int d) {
+    float result = (a - b * c) / (d - a) - (b - c) * 0.5;
+    return result;
+}
+
+func void main() {
+    float value = evaluate_expression(8, 3, 2, 12);
+}

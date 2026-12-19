@@ -7,9 +7,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 MAIN_PY = ROOT_DIR / "src" / "main.py"
 
 
-def run_compiler(sample_rel_path: str) -> subprocess.CompletedProcess:
+def run_compiler(sample_rel_path: str, *extra_args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(MAIN_PY), str(ROOT_DIR / sample_rel_path)],
+        [sys.executable, str(MAIN_PY), str(ROOT_DIR / sample_rel_path), *extra_args],
         capture_output=True,
         text=True,
         check=False,
@@ -21,11 +21,24 @@ class TestWeek05SemanticIntegration(unittest.TestCase):
         result = run_compiler("samples/valid/week05_semantic_core.zara")
         self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn("Semantic analysis completed (0 errors).", result.stdout)
+        self.assertIn("Syntax-directed translation:", result.stdout)
+        self.assertIn("t1 = a - b", result.stdout)
+        self.assertIn("Syntax-directed translation completed.", result.stdout)
 
     def test_valid_semantic_collections_oop_has_zero_errors(self):
         result = run_compiler("samples/valid/week05_semantic_collections_oop.zara")
         self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
         self.assertIn("Semantic analysis completed (0 errors).", result.stdout)
+
+    def test_translation_trace_reports_nested_loop_attributes(self):
+        result = run_compiler(
+            "samples/valid/nested_loops.zara", "--translation-trace"
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+        self.assertIn("Translation trace (post-order synthesized attributes):", result.stdout)
+        self.assertIn("ForStmt: place=None, code=", result.stdout)
+        self.assertIn("DoWhileStmt: place=None, code=", result.stdout)
+        self.assertIn("Syntax-directed translation completed.", result.stdout)
 
     def test_invalid_samples_report_expected_semantic_errors(self):
         cases = [
@@ -72,6 +85,7 @@ class TestWeek05SemanticIntegration(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, msg=result.stdout + result.stderr)
                 self.assertIn("Semantic errors:", result.stdout)
                 self.assertIn(expected_error, result.stdout)
+                self.assertNotIn("Syntax-directed translation:", result.stdout)
 
 
 if __name__ == "__main__":
