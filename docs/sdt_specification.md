@@ -78,6 +78,21 @@ for node A, and `A.place` means its result location.
 | `for_stmt` | Emit initializer; test label and condition branch; body; update; jump back to test; emit exit label. |
 | `return_stmt` | Append value code and emit `return value.place`, or emit bare `return`. |
 
+### Loops (Melissa)
+
+Loop labels are taken from `LabelGenerator`, so nested loops and loops in a row never share a
+label. Each loop builds its `code` list in execution order. `break` and `continue` are not part
+of Zara, so they are not translated.
+
+| Production | Synthesised action |
+| --- | --- |
+| `do_while_stmt = "do" block "while" "(" expr ")" ";"` | `Lstart:`, body code, condition code, `if cond.place goto Lstart`. |
+| `for_stmt = "for" "(" init cond ";" update ")" block` | init code, `Ltest:`, condition code, `if cond.place goto Lbody`, `goto Lend`, `Lbody:`, body code, update code, `goto Ltest`, `Lend:`. |
+| `for` without a condition | No test: control falls from `Ltest:` into the body, so the loop runs forever. |
+
+The `for` loop sets `next_label` to `Lend`. The `do-while` loop has no exit label, because
+control simply falls through when the condition is false.
+
 ### Functions and classes
 
 | Production | Synthesised action |
