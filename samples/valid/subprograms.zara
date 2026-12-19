@@ -1,0 +1,12 @@
+func int scale_and_adjust(int value, int factor, int offset) {
+    return value * factor - offset;
+}
+
+func int calculate_total(int first, int second) {
+    int scaled = scale_and_adjust(first, 2, 1);
+    return scale_and_adjust(scaled, 3, second);
+}
+
+func void main() {
+    int result = calculate_total(4, 5);
+}
