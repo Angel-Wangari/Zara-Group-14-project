@@ -19,6 +19,7 @@ from parser.trace import TracingLRParser
 from src.semantic.errors import SemanticError
 from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
 from src.translation.sdt import SDTTranslator
+from src.translation.trace import TracingSDTTranslator
 
 LINE = "-" * 65
 
@@ -63,6 +64,10 @@ def build_arg_parser():
     cli.add_argument(
         "--trace", action="store_true",
         help="print the stack state at every step (bottom-up parser only)",
+    )
+    cli.add_argument(
+        "--translation-trace", action="store_true",
+        help="print synthesized place and code attributes for each AST node",
     )
     cli.add_argument("--tokens", action="store_true", help="also print the token table")
     return cli
@@ -141,8 +146,12 @@ def main():
 
     print(f"\nSyntax-directed translation: {file_path}")
     print(LINE)
-    translator = SDTTranslator()
+    translator = TracingSDTTranslator() if args.translation_trace else SDTTranslator()
     translator.translate(ast)
+    if args.translation_trace:
+        print("Translation trace (post-order synthesized attributes):")
+        print(translator.format_trace())
+        print(LINE)
     code = translator.format_code()
     if code:
         print(code)
