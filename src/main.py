@@ -20,6 +20,8 @@ from src.semantic.errors import SemanticError
 from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
 from src.translation.sdt import SDTTranslator
 from src.translation.trace import TracingSDTTranslator
+from src.ir.zara_tac_generator import ZaraTACGenerator
+from src.ir.tac_printer import print_tac
 
 LINE = "-" * 65
 
@@ -156,6 +158,13 @@ def main():
     if code:
         print(code)
     print("Syntax-directed translation completed.")
+
+    print(f"\nThree-Address Code (TAC): {file_path}")
+    print(LINE)
+    tac_generator = ZaraTACGenerator()
+    tac_instructions = tac_generator.generate(ast)
+    print_tac(tac_instructions)
+    print("TAC generation completed.")
     return 0
 
 

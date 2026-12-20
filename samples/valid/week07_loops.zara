@@ -1,0 +1,19 @@
+// Week 7: for and do-while loops
+func int sum_to_zero(int limit) {
+    int total = 0;
+    for (int i = limit; i > 0; i = i - 1) {
+        total = total - i;
+    }
+
+    int j = limit;
+    do {
+        total = total - j;
+        j = j - 1;
+    } while (j > 0);
+
+    return total;
+}
+
+func void main() {
+    int result = sum_to_zero(5);
+}

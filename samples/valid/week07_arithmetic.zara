@@ -1,0 +1,13 @@
+// Week 7: arithmetic, relational operators and assignments
+func int calculate(int a, int b) {
+    int difference = a - b;
+    int product = a * b;
+    float quotient = a / b;
+    int result = difference - product;
+    return result;
+}
+
+func void main() {
+    int answer = calculate(12, 3);
+    answer = answer - 5 * 2;
+}
