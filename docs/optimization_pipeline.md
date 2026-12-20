@@ -82,3 +82,14 @@ Rules every pass follows:
 `instructions`, one `PassRecord` per pass per round (instruction count before and after, and whether it changed),
 and the number of rounds. `result.summary()` prints the records for the before/after report.
 If a pass returns invalid TAC, the manager raises `OptimizerError` naming that pass.
+
+## Liveness and use-def analysis
+
+`build_liveness(instructions)` (or `analyze_liveness(instructions)`) runs liveness fixed-point
+analysis on the CFG. It reports variables live into and out of every basic block, plus live sets
+before and after every instruction. `LivenessAnalysis` also accepts a CFG directly.
+
+`build_use_def_chains(instructions)` (or `analyze_use_def(instructions)`) computes reaching
+definitions across the CFG. The result provides `definitions` and `uses` by variable name,
+`use_def` from a use instruction index to its reaching definition indices, `def_use` from a
+definition index to instructions that use it, and block-entry/exit reaching-definition sets.
