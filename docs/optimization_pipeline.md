@@ -93,3 +93,14 @@ before and after every instruction. `LivenessAnalysis` also accepts a CFG direct
 definitions across the CFG. The result provides `definitions` and `uses` by variable name,
 `use_def` from a use instruction index to its reaching definition indices, `def_use` from a
 definition index to instructions that use it, and block-entry/exit reaching-definition sets.
+
+## Dead-code elimination
+
+`DeadCodeEliminationPass` removes assignments whose result is not live after the instruction.
+This includes unused temporaries and variables, plus assignments overwritten before their value
+is read. Removal repeats until a fixed point so that an unused result in a now-deleted
+expression chain is also eliminated.
+
+Call instructions, parameters, returns, memory stores, `new`, and other side-effecting operations
+are retained. `find_dead_assignment_indices(instructions)` and
+`find_dead_assignments(instructions)` report dead assignments without modifying the TAC.

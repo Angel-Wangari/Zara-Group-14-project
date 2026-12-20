@@ -1,1 +1,112 @@
-# TODO: dead_code.py
+"""Dead-code elimination based on liveness and use/definition data."""
+
+from typing import Iterable, List, Sequence, Set
+
+from src.ir.tac_generator import OperandKind, TACInstruction, TACOp
+from src.optimizer.liveness import build_liveness, instruction_definitions
+from src.optimizer.pass_manager import OptimizationPass
+from src.optimizer.rewriter import InstructionEditor
+
+
+PURE_ASSIGNMENT_OPS = {
+    TACOp.ASSIGN,
+    TACOp.ADD,
+    TACOp.SUB,
+    TACOp.MUL,
+    TACOp.DIV,
+    TACOp.MOD,
+    TACOp.EQ,
+    TACOp.NE,
+    TACOp.LT,
+    TACOp.LE,
+    TACOp.GT,
+    TACOp.GE,
+    TACOp.AND,
+    TACOp.OR,
+    TACOp.NOT,
+    TACOp.NEG,
+    TACOp.ARRAY_ALLOC,
+    TACOp.LOAD_INDEX,
+    TACOp.LOAD_MEMBER,
+}
+
+
+def _is_dead_assignment(instruction: TACInstruction,
+                        live_out: Set[str]) -> bool:
+    if instruction.op not in PURE_ASSIGNMENT_OPS:
+        return False
+    definitions = instruction_definitions(instruction)
+    if not definitions:
+        return False
+    return all(name not in live_out for name in definitions)
+
+
+def find_dead_assignment_indices(instructions: Sequence[TACInstruction]) -> List[int]:
+    """Return indices of assignments whose result is not live after the instruction."""
+    liveness = build_liveness(instructions)
+    return [
+        index
+        for index in range(len(instructions))
+        if _is_dead_assignment(
+            instructions[index],
+            liveness.result.instruction_live_out[index],
+        )
+    ]
+
+
+def find_dead_assignments(instructions: Sequence[TACInstruction]) -> List[TACInstruction]:
+    """Return the dead assignment instruction objects."""
+    indices = set(find_dead_assignment_indices(instructions))
+    return [instruction for index, instruction in enumerate(instructions)
+            if index in indices]
+
+
+class DeadCodeEliminationPass(OptimizationPass):
+    """Remove assignments with results that are never read or live at program exit."""
+
+    name = "dead_code_elimination"
+
+    def __init__(self, max_iterations: int = 20):
+        self.max_iterations = max_iterations
+        self.dead_assignment_indices: List[int] = []
+        self.dead_assignments: List[TACInstruction] = []
+
+    def run(self, instructions: List[TACInstruction]) -> List[TACInstruction]:
+        current = list(instructions)
+        index_map = list(range(len(current)))
+        all_dead_indices: Set[int] = set()
+        all_dead_assignments: List[TACInstruction] = []
+
+        for _ in range(self.max_iterations):
+            indices = find_dead_assignment_indices(current)
+            if not indices:
+                break
+
+            removed = set(indices)
+            all_dead_indices.update(index_map[index] for index in indices)
+            all_dead_assignments.extend(current[index] for index in indices
+                                        if current[index] not in all_dead_assignments)
+
+            editor = InstructionEditor(current)
+            editor.remove(*indices)
+            current = editor.apply()
+            index_map = [original for current_index, original in enumerate(index_map)
+                         if current_index not in removed]
+
+        self.dead_assignment_indices = sorted(all_dead_indices)
+        self.dead_assignments = all_dead_assignments
+        return current
+
+    def find_dead_assignment_indices(
+        self, instructions: Sequence[TACInstruction]
+    ) -> List[int]:
+        return find_dead_assignment_indices(instructions)
+
+    def find_dead_assignments(
+        self, instructions: Sequence[TACInstruction]
+    ) -> List[TACInstruction]:
+        return find_dead_assignments(instructions)
+
+
+DeadCodeElimination = DeadCodeEliminationPass
+DeadCodePass = DeadCodeEliminationPass
