@@ -82,3 +82,27 @@ Rules every pass follows:
 `instructions`, one `PassRecord` per pass per round (instruction count before and after, and whether it changed),
 and the number of rounds. `result.summary()` prints the records for the before/after report.
 If a pass returns invalid TAC, the manager raises `OptimizerError` naming that pass.
+
+## Liveness and use-def analysis
+
+`build_liveness(instructions)` (or `analyze_liveness(instructions)`) runs liveness fixed-point
+analysis on the CFG. It reports variables live into and out of every basic block, plus live sets
+before and after every instruction. `LivenessAnalysis` also accepts a CFG directly.
+
+`build_use_def_chains(instructions)` (or `analyze_use_def(instructions)`) computes reaching
+definitions across the CFG. The result provides `definitions` and `uses` by variable name,
+`use_def` from a use instruction index to its reaching definition indices, `def_use` from a
+definition index to instructions that use it, and block-entry/exit reaching-definition sets.
+
+## Dead-code elimination
+
+`DeadCodeEliminationPass` removes assignments whose result is not live after the instruction.
+This includes unused temporaries and variables, plus assignments overwritten before their value
+is read. Removal repeats until a fixed point so that an unused result in a now-deleted
+expression chain is also eliminated.
+
+Call instructions, parameters, returns, jumps and labels, memory stores, array allocation,
+`new`, and other side-effecting operations are retained. Assignments to variables that remain
+live after the instruction are also retained.
+`find_dead_assignment_indices(instructions)` and
+`find_dead_assignments(instructions)` report dead assignments without modifying the TAC.
