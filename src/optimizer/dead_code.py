@@ -109,17 +109,21 @@ class DeadCodeEliminationPass(OptimizationPass):
         self.max_iterations = max_iterations
         self.dead_assignment_indices: List[int] = []
         self.dead_assignments: List[TACInstruction] = []
+        self.removal_rounds = 0
+        self.iterations = 0
 
     def run(self, instructions: List[TACInstruction]) -> List[TACInstruction]:
         current = list(instructions)
         index_map = list(range(len(current)))
         all_dead_indices: Set[int] = set()
         all_dead_assignments: List[TACInstruction] = []
+        removal_rounds = 0
 
         for _ in range(self.max_iterations):
             indices = find_dead_assignment_indices(current)
             if not indices:
                 break
+            removal_rounds += 1
 
             removed = set(indices)
             all_dead_indices.update(index_map[index] for index in indices)
@@ -134,6 +138,8 @@ class DeadCodeEliminationPass(OptimizationPass):
 
         self.dead_assignment_indices = sorted(all_dead_indices)
         self.dead_assignments = all_dead_assignments
+        self.removal_rounds = removal_rounds
+        self.iterations = removal_rounds
         return current
 
     def find_dead_assignment_indices(

@@ -58,9 +58,13 @@ class TestDeadCodeElimination(unittest.TestCase):
         code = [
             TACInstruction(TACOp.ADD, result=temp("t0"), arg1=const(1), arg2=const(2)),
             TACInstruction(TACOp.MUL, result=temp("t1"), arg1=temp("t0"), arg2=const(3)),
+            TACInstruction(TACOp.SUB, result=temp("t2"), arg1=temp("t1"), arg2=const(4)),
         ]
-        result = DeadCodeEliminationPass().run(code)
+        pass_ = DeadCodeEliminationPass()
+        result = pass_.run(code)
         self.assertEqual(result, [])
+        self.assertEqual(pass_.dead_assignment_indices, [0, 1, 2])
+        self.assertEqual(pass_.removal_rounds, 3)
 
     def test_preserves_side_effecting_instructions(self):
         code = [
