@@ -1,6 +1,6 @@
 """Dead-code elimination based on liveness and use/definition data."""
 
-from typing import Iterable, List, Sequence, Set
+from typing import List, Sequence, Set
 
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp
 from src.optimizer.liveness import build_liveness, instruction_definitions
@@ -25,18 +25,54 @@ PURE_ASSIGNMENT_OPS = {
     TACOp.OR,
     TACOp.NOT,
     TACOp.NEG,
-    TACOp.ARRAY_ALLOC,
     TACOp.LOAD_INDEX,
     TACOp.LOAD_MEMBER,
 }
 
 
+SIDE_EFFECT_OPS = {
+    TACOp.LABEL,
+    TACOp.GOTO,
+    TACOp.IF_TRUE,
+    TACOp.IF_FALSE,
+    TACOp.CALL,
+    TACOp.PARAM,
+    TACOp.PARAM_DECL,
+    TACOp.RETURN,
+    TACOp.FUNC_BEGIN,
+    TACOp.FUNC_END,
+    TACOp.CLASS_BEGIN,
+    TACOp.CLASS_END,
+    TACOp.ARRAY_ALLOC,
+    TACOp.STORE_INDEX,
+    TACOp.STORE_MEMBER,
+    TACOp.NEW,
+}
+
+
+def is_side_effect_instruction(instruction: TACInstruction) -> bool:
+    """Return whether an instruction can affect control, memory, calls, or I/O."""
+    return instruction.op in SIDE_EFFECT_OPS
+
+
+def preserves_global_assignment(instructions: Sequence[TACInstruction],
+                                index: int,
+                                instruction: TACInstruction) -> bool:
+    """No symbol-table scope metadata is available in raw TAC; liveness decides."""
+    return False
+
+
 def _is_dead_assignment(instruction: TACInstruction,
-                        live_out: Set[str]) -> bool:
+                        live_out: Set[str],
+                        preserve_global: bool = False) -> bool:
+    if is_side_effect_instruction(instruction):
+        return False
     if instruction.op not in PURE_ASSIGNMENT_OPS:
         return False
     definitions = instruction_definitions(instruction)
     if not definitions:
+        return False
+    if preserve_global:
         return False
     return all(name not in live_out for name in definitions)
 
@@ -50,6 +86,9 @@ def find_dead_assignment_indices(instructions: Sequence[TACInstruction]) -> List
         if _is_dead_assignment(
             instructions[index],
             liveness.result.instruction_live_out[index],
+            preserves_global_assignment(
+                instructions, index, instructions[index]
+            ),
         )
     ]
 

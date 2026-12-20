@@ -5,6 +5,7 @@ from src.optimizer.dead_code import (
     DeadCodeEliminationPass,
     find_dead_assignment_indices,
     find_dead_assignments,
+    is_side_effect_instruction,
 )
 from src.optimizer.pass_manager import PassManager
 
@@ -66,7 +67,30 @@ class TestDeadCodeElimination(unittest.TestCase):
             TACInstruction(TACOp.CALL, result=temp("result"), arg1=var("f"), arg2=const(0)),
             TACInstruction(TACOp.NEW, result=temp("obj"), arg1=var("Object")),
             TACInstruction(TACOp.STORE_INDEX, result=var("a"), arg1=const(0), arg2=const(7)),
+            TACInstruction(TACOp.STORE_MEMBER, result=var("obj"), arg1=var("field"), arg2=const(7)),
+            TACInstruction(TACOp.ARRAY_ALLOC, result=temp("array"), arg1=const(10)),
+            TACInstruction(TACOp.PARAM, arg1=var("arg")),
             TACInstruction(TACOp.RETURN),
+        ]
+        result = DeadCodeEliminationPass().run(code)
+        self.assertEqual(result, code)
+
+    def test_identifies_side_effect_ops(self):
+        side_effects = [
+            TACInstruction(TACOp.CALL, arg1=var("f"), arg2=const(0)),
+            TACInstruction(TACOp.RETURN),
+            TACInstruction(TACOp.PARAM, arg1=var("arg")),
+            TACInstruction(TACOp.GOTO, result=label("exit")),
+            TACInstruction(TACOp.LABEL, result=label("exit")),
+            TACInstruction(TACOp.STORE_INDEX, result=var("a"), arg1=const(0), arg2=const(7)),
+            TACInstruction(TACOp.NEW, result=temp("obj"), arg1=var("Object")),
+        ]
+        self.assertTrue(all(is_side_effect_instruction(i) for i in side_effects))
+
+    def test_preserves_live_variable_assignment(self):
+        code = [
+            TACInstruction(TACOp.ASSIGN, result=var("globalValue"), arg1=const(3)),
+            TACInstruction(TACOp.RETURN, arg1=var("globalValue")),
         ]
         result = DeadCodeEliminationPass().run(code)
         self.assertEqual(result, code)

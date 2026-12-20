@@ -101,6 +101,8 @@ This includes unused temporaries and variables, plus assignments overwritten bef
 is read. Removal repeats until a fixed point so that an unused result in a now-deleted
 expression chain is also eliminated.
 
-Call instructions, parameters, returns, memory stores, `new`, and other side-effecting operations
-are retained. `find_dead_assignment_indices(instructions)` and
+Call instructions, parameters, returns, jumps and labels, memory stores, array allocation,
+`new`, and other side-effecting operations are retained. Assignments to variables that remain
+live after the instruction are also retained.
+`find_dead_assignment_indices(instructions)` and
 `find_dead_assignments(instructions)` report dead assignments without modifying the TAC.
