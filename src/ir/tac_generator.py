@@ -10,7 +10,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any, List, Optional, Union
 
-from parser.ast_nodes import Node
+from parser.ast_nodes import MemberExpr, Node, VariableExpr
 
 
 class TACOp(str, Enum):
@@ -49,6 +49,7 @@ class TACOp(str, Enum):
     # Functions
     FUNC_BEGIN = "FUNC_BEGIN"
     FUNC_END = "FUNC_END"
+    PARAM_DECL = "PARAM_DECL"
     PARAM = "PARAM"
     CALL = "CALL"
     RETURN = "RETURN"
@@ -179,6 +180,8 @@ class TACInstruction:
             line = f"{self.result} = !{self.arg1}"
         elif self.op == TACOp.PARAM:
             line = f"param {self.arg1}"
+        elif self.op == TACOp.PARAM_DECL:
+            line = f"param_decl {self.arg1} {self.result}"
         elif self.op == TACOp.CALL:
             if self.result is not None:
                 line = f"{self.result} = call {self.arg1}, {self.arg2}"
@@ -231,12 +234,14 @@ class TACGenerator:
         self._temp_counter: int = 0
         self._label_counter: int = 0
         self.instructions: List[TACInstruction] = []
+        self._current_class: Optional[str] = None
 
     def reset(self) -> None:
         """Reset temporary/label counters and clear emitted instructions."""
         self._temp_counter = 0
         self._label_counter = 0
         self.instructions.clear()
+        self._current_class = None
 
     def new_temp(self) -> TACOperand:
         """Allocate and return a fresh temporary operand (t0, t1, ...)."""
@@ -450,12 +455,28 @@ class TACGenerator:
     def visit_CallExpr(self, node: Any) -> TACOperand:
         args = getattr(node, "arguments", [])
         evaluated_args = [self.visit(arg) for arg in args]
+        callee_name = self._callable_name(node.callee)
         for arg_op in evaluated_args:
             self.emit_param(arg_op)
         dest = self.new_temp()
-        callee_name = _lexeme(node.callee.name) if hasattr(node.callee, "name") else str(self.visit(node.callee))
         self.emit_call(dest, callee_name, len(evaluated_args))
         return dest
+
+    def _callable_name(self, callee: Node) -> str:
+        if isinstance(callee, VariableExpr):
+            return _lexeme(callee.name)
+        if isinstance(callee, MemberExpr):
+            if isinstance(callee.obj, (VariableExpr, MemberExpr)):
+                receiver = self._callable_name(callee.obj)
+            else:
+                receiver_operand = self.visit(callee.obj)
+                if receiver_operand is None:
+                    raise ValueError(
+                        f"Unsupported method receiver: {type(callee.obj).__name__}"
+                    )
+                receiver = str(receiver_operand)
+            return f"{receiver}.{_lexeme(callee.member)}"
+        raise ValueError(f"Unsupported call target: {type(callee).__name__}")
 
     def visit_IfStmt(self, node: Any) -> Optional[TACOperand]:
         cond = self.visit(node.condition)
@@ -474,9 +495,30 @@ class TACGenerator:
         return None
 
     def visit_FuncDecl(self, node: Any) -> Optional[TACOperand]:
-        fn_op = TACOperand(OperandKind.FUNC, _lexeme(node.name))
+        func_name = _lexeme(node.name)
+        if self._current_class is not None:
+            func_name = f"{self._current_class}.{func_name}"
+        fn_op = TACOperand(OperandKind.FUNC, func_name)
         self.emit(TACOp.FUNC_BEGIN, arg1=fn_op)
+        for param in getattr(node, "params", []):
+            param_type = TACOperand(OperandKind.TYPE, _lexeme(param.param_type))
+            param_name = TACOperand(OperandKind.VAR, _lexeme(param.name))
+            self.emit(TACOp.PARAM_DECL, result=param_name, arg1=param_type)
         if getattr(node, "body", None) is not None:
             self.visit(node.body)
         self.emit(TACOp.FUNC_END, arg1=fn_op)
+        return None
+
+    def visit_ClassDecl(self, node: Any) -> Optional[TACOperand]:
+        class_name = _lexeme(node.name)
+        class_op = TACOperand(OperandKind.TYPE, class_name)
+        self.emit(TACOp.CLASS_BEGIN, arg1=class_op)
+        previous_class = self._current_class
+        self._current_class = class_name
+        try:
+            for member in getattr(node, "members", []):
+                self.visit(member)
+        finally:
+            self._current_class = previous_class
+        self.emit(TACOp.CLASS_END, arg1=class_op)
         return None

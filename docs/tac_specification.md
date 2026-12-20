@@ -56,8 +56,9 @@ TACInstruction(op: TACOp, result: Optional[TACOperand], arg1: Optional[TACOperan
 
 | Opcode | Syntax | Semantics |
 | :--- | :--- | :--- |
-| `FUNC_BEGIN` | `func_begin arg1` | Mark entry of function `arg1` |
+| `FUNC_BEGIN` | `func_begin arg1` | Mark the entry point of function or method `arg1` |
 | `FUNC_END` | `func_end arg1` | Mark exit of function `arg1` |
+| `PARAM_DECL` | `param_decl arg1 result` | Bind formal parameter `result` of type `arg1` at function entry |
 | `PARAM` | `param arg1` | Push/stage argument `arg1` for upcoming call |
 | `CALL` | `result = call arg1, arg2` | Call function `arg1` with `arg2` arguments; store return in `result` |
 | `RETURN` | `return [arg1]` | Return from function, optionally with value `arg1` |
@@ -74,6 +75,13 @@ TACInstruction(op: TACOp, result: Optional[TACOperand], arg1: Optional[TACOperan
 | `NEW` | `result = new arg1` | Allocate new instance of type `arg1` |
 | `CLASS_BEGIN` | `class_begin arg1` | Mark start of class `arg1` |
 | `CLASS_END` | `class_end arg1` | Mark end of class `arg1` |
+
+Function declarations emit `FUNC_BEGIN`, one `PARAM_DECL` for each formal
+parameter, their body instructions (including explicit `RETURN` instructions),
+and `FUNC_END`. Methods use a class-qualified entry name such as `Counter.bump`.
+Call expressions evaluate arguments left-to-right before emitting their `PARAM`
+instructions, then emit a `CALL` into a fresh temporary; method call targets use
+their member path, such as `car.fastTravel`.
 
 ---
 

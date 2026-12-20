@@ -151,6 +151,35 @@ class TestAssignment(unittest.TestCase):
         self.assertEqual(tac("stack s; stack t; t = s;"), ["s = new stack", "t = new stack", "t = s"])
 
 
+class TestCallExpressions(unittest.TestCase):
+
+    def test_arguments_are_evaluated_before_outer_params_and_call(self):
+        self.assertEqual(
+            tac("int result = outer(inner(3 - 1), 5 - 2);"),
+            [
+                "t0 = 3 - 1",
+                "param t0",
+                "t1 = call inner, 1",
+                "t2 = 5 - 2",
+                "param t1",
+                "param t2",
+                "t3 = call outer, 2",
+                "result = t3",
+            ],
+        )
+
+    def test_method_call_uses_member_path_without_loading_member(self):
+        self.assertEqual(
+            tac("int time = car.fastTravel(240 - 1);"),
+            [
+                "t0 = 240 - 1",
+                "param t0",
+                "t1 = call car.fastTravel, 1",
+                "time = t1",
+            ],
+        )
+
+
 class TestSynthesisedCodeAndPlace(unittest.TestCase):
 
     def expression(self, source):

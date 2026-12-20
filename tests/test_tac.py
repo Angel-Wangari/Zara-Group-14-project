@@ -3,6 +3,7 @@
 import unittest
 
 from ir.tac_generator import OperandKind, TACGenerator, TACInstruction, TACOp, TACOperand
+from lexer.lexer import Lexer
 from parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
@@ -17,6 +18,7 @@ from parser.ast_nodes import (
     VarDecl,
     VariableExpr,
 )
+from parser.recursive_descent import Parser
 
 
 class TestTACGenerator(unittest.TestCase):
@@ -136,6 +138,41 @@ class TestTACGenerator(unittest.TestCase):
                 "param 2",
                 "t0 = call add, 2",
                 "return t0",
+            ],
+        )
+
+    def test_function_parameters_and_method_declaration(self) -> None:
+        source = """
+        func int add(int left, int right) {
+            return left - right;
+        }
+        class Counter {
+            func int bump(int by) {
+                return value - by;
+            }
+        }
+        """
+        parser = Parser(Lexer(source).tokenize())
+        program = parser.parse()
+        self.assertEqual(parser.errors, [])
+
+        lines = [instruction.format() for instruction in self.gen.generate(program)]
+        self.assertEqual(
+            lines,
+            [
+                "func_begin add",
+                "param_decl int left",
+                "param_decl int right",
+                "t0 = left - right",
+                "return t0",
+                "func_end add",
+                "class_begin Counter",
+                "func_begin Counter.bump",
+                "param_decl int by",
+                "t1 = value - by",
+                "return t1",
+                "func_end Counter.bump",
+                "class_end Counter",
             ],
         )
 
