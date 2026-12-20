@@ -95,6 +95,15 @@ class TACOperand:
         return str(self.value)
 
 
+def _lexeme(value: Any) -> str:
+    """Extract the string name/operator from a Token or plain string."""
+    if hasattr(value, "lexeme"):
+        return str(value.lexeme)
+    if hasattr(value, "value"):
+        return str(value.value)
+    return str(value)
+
+
 def _as_operand(value: Union[TACOperand, str, int, float, bool, None], default_kind: OperandKind = OperandKind.VAR) -> Optional[TACOperand]:
     """Coerce a raw Python value or TACOperand into a TACOperand (or None)."""
     if value is None:
@@ -393,13 +402,13 @@ class TACGenerator:
         return TACOperand(OperandKind.CONST, node.value)
 
     def visit_VariableExpr(self, node: Any) -> TACOperand:
-        return TACOperand(OperandKind.VAR, node.name)
+        return TACOperand(OperandKind.VAR, _lexeme(node.name))
 
     def visit_BinaryExpr(self, node: Any) -> TACOperand:
         left = self.visit(node.left)
         right = self.visit(node.right)
         dest = self.new_temp()
-        op_key = node.operator.value if hasattr(node.operator, "value") else str(node.operator)
+        op_key = _lexeme(node.operator)
         tac_op = _OP_STR_TO_TAC_OP.get(op_key, TACOp.ADD)
         self.emit_binary(tac_op, dest, left, right)
         return dest
@@ -407,13 +416,13 @@ class TACGenerator:
     def visit_UnaryExpr(self, node: Any) -> TACOperand:
         operand = self.visit(node.operand)
         dest = self.new_temp()
-        op_key = node.operator.value if hasattr(node.operator, "value") else str(node.operator)
+        op_key = _lexeme(node.operator)
         tac_op = TACOp.NOT if op_key in ("!", "not") else TACOp.NEG
         self.emit_unary(tac_op, dest, operand)
         return dest
 
     def visit_VarDecl(self, node: Any) -> Optional[TACOperand]:
-        var_op = TACOperand(OperandKind.VAR, node.name)
+        var_op = TACOperand(OperandKind.VAR, _lexeme(node.name))
         if getattr(node, "initializer", None) is not None:
             init_val = self.visit(node.initializer)
             self.emit_assign(var_op, init_val)
@@ -423,7 +432,7 @@ class TACGenerator:
         val = self.visit(node.value)
         target = node.target
         if hasattr(target, "name"):
-            self.emit_assign(TACOperand(OperandKind.VAR, target.name), val)
+            self.emit_assign(TACOperand(OperandKind.VAR, _lexeme(target.name)), val)
         else:
             target_op = self.visit(target)
             self.emit_assign(target_op, val)
@@ -444,7 +453,7 @@ class TACGenerator:
         for arg_op in evaluated_args:
             self.emit_param(arg_op)
         dest = self.new_temp()
-        callee_name = node.callee.name if hasattr(node.callee, "name") else str(self.visit(node.callee))
+        callee_name = _lexeme(node.callee.name) if hasattr(node.callee, "name") else str(self.visit(node.callee))
         self.emit_call(dest, callee_name, len(evaluated_args))
         return dest
 
@@ -465,7 +474,7 @@ class TACGenerator:
         return None
 
     def visit_FuncDecl(self, node: Any) -> Optional[TACOperand]:
-        fn_op = TACOperand(OperandKind.FUNC, node.name)
+        fn_op = TACOperand(OperandKind.FUNC, _lexeme(node.name))
         self.emit(TACOp.FUNC_BEGIN, arg1=fn_op)
         if getattr(node, "body", None) is not None:
             self.visit(node.body)
