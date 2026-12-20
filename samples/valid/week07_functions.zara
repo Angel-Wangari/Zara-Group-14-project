@@ -1,0 +1,18 @@
+// Week 7: functions, parameters, return values and method calls
+func int difference(int left, int right) {
+    return left - right;
+}
+
+class Counter {
+    int value;
+    func int decrease(int amount) {
+        value = value - amount;
+        return value;
+    }
+}
+
+func void main() {
+    int first = difference(10, 4);
+    Counter counter = new Counter();
+    int updated = counter.decrease(first);
+}

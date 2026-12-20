@@ -1,0 +1,127 @@
+WEEK 7 TAC VERIFICATION OUTPUT
+Command: PYTHONPATH=src python src/main.py samples/valid/<sample>.zara
+All four programs completed lexical, syntax and semantic analysis, SDT and TAC generation.
+
+========================================================================
+week07_arithmetic.zara
+========================================================================
+Three-Address Code (TAC): samples/valid/week07_arithmetic.zara
+-----------------------------------------------------------------
+ 1: func_begin calculate
+ 2: param_decl int a
+ 3: param_decl int b
+ 4: t0 = a - b
+ 5: difference = t0
+ 6: t1 = a * b
+ 7: product = t1
+ 8: t2 = a / b
+ 9: quotient = t2
+10: t3 = difference - product
+11: result = t3
+12: return result
+13: func_end calculate
+14: func_begin main
+15: param 12
+16: param 3
+17: t4 = call calculate, 2
+18: answer = t4
+19: t5 = 5 * 2
+20: t6 = answer - t5
+21: answer = t6
+22: func_end main
+TAC generation completed.
+
+========================================================================
+week07_if_else.zara
+========================================================================
+Three-Address Code (TAC): samples/valid/week07_if_else.zara
+-----------------------------------------------------------------
+ 1: func_begin classify
+ 2: param_decl int score
+ 3: t0 = score > 79
+ 4: ifFalse t0 goto L0
+ 5: return 1
+ 6: goto L1
+ 7: L0:
+ 8: t1 = score == 50
+ 9: ifFalse t1 goto L2
+10: return 2
+11: goto L3
+12: L2:
+13: return 3
+14: L3:
+15: L1:
+16: func_end classify
+17: func_begin main
+18: param 72
+19: t2 = call classify, 1
+20: category = t2
+21: func_end main
+TAC generation completed.
+
+========================================================================
+week07_loops.zara
+========================================================================
+Three-Address Code (TAC): samples/valid/week07_loops.zara
+-----------------------------------------------------------------
+ 1: func_begin sum_to_zero
+ 2: param_decl int limit
+ 3: total = 0
+ 4: i = limit
+ 5: L0:
+ 6: t0 = i > 0
+ 7: ifFalse t0 goto L1
+ 8: t1 = total - i
+ 9: total = t1
+10: t2 = i - 1
+11: i = t2
+12: goto L0
+13: L1:
+14: j = limit
+15: L2:
+16: t3 = total - j
+17: total = t3
+18: t4 = j - 1
+19: j = t4
+20: t5 = j > 0
+21: ifTrue t5 goto L2
+22: return total
+23: func_end sum_to_zero
+24: func_begin main
+25: param 5
+26: t6 = call sum_to_zero, 1
+27: result = t6
+28: func_end main
+TAC generation completed.
+
+========================================================================
+week07_functions.zara
+========================================================================
+Three-Address Code (TAC): samples/valid/week07_functions.zara
+-----------------------------------------------------------------
+ 1: func_begin difference
+ 2: param_decl int left
+ 3: param_decl int right
+ 4: t0 = left - right
+ 5: return t0
+ 6: func_end difference
+ 7: class_begin Counter
+ 8: func_begin Counter.decrease
+ 9: param_decl int amount
+10: t1 = value - amount
+11: value = t1
+12: return value
+13: func_end Counter.decrease
+14: class_end Counter
+15: func_begin main
+16: param 10
+17: param 4
+18: t2 = call difference, 2
+19: first = t2
+20: t3 = new Counter
+21: counter = t3
+22: param first
+23: t4 = call counter.decrease, 1
+24: updated = t4
+25: func_end main
+TAC generation completed.
