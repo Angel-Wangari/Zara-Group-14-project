@@ -10,7 +10,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any, List, Optional, Union
 
-from parser.ast_nodes import Node
+from parser.ast_nodes import MemberExpr, Node, VariableExpr
 
 
 class TACOp(str, Enum):
@@ -455,12 +455,28 @@ class TACGenerator:
     def visit_CallExpr(self, node: Any) -> TACOperand:
         args = getattr(node, "arguments", [])
         evaluated_args = [self.visit(arg) for arg in args]
+        callee_name = self._callable_name(node.callee)
         for arg_op in evaluated_args:
             self.emit_param(arg_op)
         dest = self.new_temp()
-        callee_name = _lexeme(node.callee.name) if hasattr(node.callee, "name") else str(self.visit(node.callee))
         self.emit_call(dest, callee_name, len(evaluated_args))
         return dest
+
+    def _callable_name(self, callee: Node) -> str:
+        if isinstance(callee, VariableExpr):
+            return _lexeme(callee.name)
+        if isinstance(callee, MemberExpr):
+            if isinstance(callee.obj, (VariableExpr, MemberExpr)):
+                receiver = self._callable_name(callee.obj)
+            else:
+                receiver_operand = self.visit(callee.obj)
+                if receiver_operand is None:
+                    raise ValueError(
+                        f"Unsupported method receiver: {type(callee.obj).__name__}"
+                    )
+                receiver = str(receiver_operand)
+            return f"{receiver}.{_lexeme(callee.member)}"
+        raise ValueError(f"Unsupported call target: {type(callee).__name__}")
 
     def visit_IfStmt(self, node: Any) -> Optional[TACOperand]:
         cond = self.visit(node.condition)

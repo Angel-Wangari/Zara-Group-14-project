@@ -79,6 +79,9 @@ TACInstruction(op: TACOp, result: Optional[TACOperand], arg1: Optional[TACOperan
 Function declarations emit `FUNC_BEGIN`, one `PARAM_DECL` for each formal
 parameter, their body instructions (including explicit `RETURN` instructions),
 and `FUNC_END`. Methods use a class-qualified entry name such as `Counter.bump`.
+Call expressions evaluate arguments left-to-right before emitting their `PARAM`
+instructions, then emit a `CALL` into a fresh temporary; method call targets use
+their member path, such as `car.fastTravel`.
 
 ---
 
