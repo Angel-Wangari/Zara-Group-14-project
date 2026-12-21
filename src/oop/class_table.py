@@ -95,3 +95,34 @@ class ClassTable:
 
     def get_constructor(self, class_name):
         return self.lookup_method(class_name, class_name)
+
+    FIELD_SIZE = 4
+
+    def get_layout(self, class_name: str) -> dict[str, int]:
+        """Return ordered {field_name: byte_offset} for class_name,
+        including inherited parent fields before child fields."""
+        chain = []
+        curr = class_name
+        while curr:
+            info = self.classes[curr]
+            chain.append(info)
+            curr = info.parent
+        chain.reverse()
+
+        layout: dict[str, int] = {}
+        offset = 0
+        for info in chain:
+            for field_name in info.fields:
+                if field_name not in layout:
+                    layout[field_name] = offset
+                    offset += self.FIELD_SIZE
+        return layout
+
+    def get_field_offset(self, class_name: str, field_name: str) -> int | None:
+        """Return the byte offset of field_name in class_name's layout, or None."""
+        layout = self.get_layout(class_name)
+        return layout.get(field_name)
+
+    def get_object_size(self, class_name: str) -> int:
+        """Return total byte size of an instance of class_name."""
+        return len(self.get_layout(class_name)) * self.FIELD_SIZE
