@@ -118,22 +118,8 @@ class SemanticAnalyzer:
             if isinstance(declaration, ClassDecl):
                 self._classes[name_token.lexeme] = declaration
 
-        for name, declaration in self._classes.items():
-            fields = {}
-            methods = {}
-
-            for member in declaration.members:
-                if isinstance(member, VarDecl):
-                    fields[member.name.lexeme] = member
-                elif isinstance(member, FuncDecl):
-                    methods[member.name.lexeme] = member
-
-            self.class_table.register(
-                name,
-                declaration.parent.lexeme if declaration.parent else None,
-                fields,
-                methods,
-            )
+        for declaration in self._classes.values():
+            self.class_table.register(declaration)
 
         self.class_table.validate()
 
@@ -535,6 +521,54 @@ class SemanticAnalyzer:
 
         return class_name
 
+
+    def _infer_binary_type(self, node: BinaryExpr) -> str:
+        left_type = self._infer_type(node.left)
+        right_type = self._infer_type(node.right)
+        operator_type = node.operator.type
+
+        if operator_type == TokenType.EQUAL_EQUAL:
+            if not _are_comparable(left_type, right_type):
+                raise TypeMismatchError(
+                    left_type,
+                    right_type,
+                    node.operator.line,
+                    node.operator.column,
+                    context="equality comparison",
+                )
+            return "boolean"
+
+        if operator_type == TokenType.GREATER:
+            if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
+                right_type
+            ):
+                raise TypeMismatchError(
+                    "numeric operands",
+                    f"{left_type} and {right_type}",
+                    node.operator.line,
+                    node.operator.column,
+                    context="comparison",
+                )
+            return "boolean"
+
+        if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
+            right_type
+        ):
+            raise TypeMismatchError(
+                "numeric operands",
+                f"{left_type} and {right_type}",
+                node.operator.line,
+                node.operator.column,
+                context="arithmetic",
+            )
+
+        # If either operand is unknown (for example, an array element whose
+        # element type is not tracked), the result cannot be inferred safely.
+        if "unknown" in (left_type, right_type):
+            return "unknown"
+        if operator_type == TokenType.SLASH or "float" in (left_type, right_type):
+            return "float"
+        return "integer"
 
     def _infer_call_type(self, node: CallExpr) -> str:
         owner = None

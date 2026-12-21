@@ -22,7 +22,7 @@ class ZaraTACGenerator(ControlFlowTACMixin, ExpressionTACMixin, TACGenerator):
 
     def _resolve_expr_class(self, node, operand: TACOperand | None = None) -> str | None:
         if isinstance(node, VariableExpr):
-            name = node.name.lexeme
+            name = node.name if isinstance(node.name, str) else node.name.lexeme
             if name == "this" and self._current_class:
                 return self._current_class
             return self._var_classes.get(name)
