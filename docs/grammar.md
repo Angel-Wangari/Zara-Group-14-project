@@ -16,7 +16,7 @@ This document defines how Zara tokens may be arranged into valid programs using 
 
 ## 2. Lexical Building Blocks
 This grammar treats tokens (defined in `src/lexer/tokens.py`) as atomic building blocks:
-* **Keywords:** `int`, `float`, `string`, `array`, `stack`, `void`, `if`, `else`, `do`, `while`, `for`, `func`, `return`, `class`, `extends`, `new`.
+* **Keywords:** `int`, `float`, `string`, `array`, `stack`, `void`, `if`, `else`, `do`, `while`, `for`, `func`, `return`, `class`, `extends`, `new`, `this`, `super`, `public`, `private`.
 * **Value & Name Tokens:** `ID` (identifiers), `INT_LIT`, `FLOAT_LIT`, `STRING_LIT`.
 * **Operators:** `=`, `*`, `/`, `-`, `>`, `==`.
 * **Delimiters:** `;`, `,`, `.`, `(`, `)`, `{`, `}`, `[`, `]`.
@@ -68,7 +68,7 @@ Zara supports six operators ordered from **lowest to highest precedence**. Unary
 ```ebnf
 expression     = assignment ;
 assignment     = equality | ( target , "=" , assignment ) ;
-target         = ID , { "[" , expression , "]" | "." , ID } ;
+target         = ( ID | "this" | "super" ) , { "[" , expression , "]" | "." , ID } ;
 
 equality       = relational , { "==" , relational } ;
 relational     = additive , { ">" , additive } ;
@@ -84,10 +84,14 @@ primary        = INT_LIT
                | FLOAT_LIT
                | STRING_LIT
                | ID
+               | "this"
+               | "super"
                | obj_creation
                | "(" , expression , ")" ;
 
 obj_creation   = "new" , ID , "(" , [ arg_list ] , ")" ;
+field_access   = ( ID | "this" | "super" ) , "." , ID ;
+method_call    = ( ID | "this" | "super" ) , "." , ID , "(" , [ arg_list ] , ")" ;
 ```
 
 Array access `a[i]`, member access `obj.field`, and function/method calls `f(x)` / `obj.m(x)` are all handled by the `postfix` rule.
@@ -156,12 +160,23 @@ arg_list       = expression , { "," , expression } ;
 ---
 
 ## 8. Classes
-Zara supports single inheritance via the `extends` keyword. Classes contain field declarations and method declarations.
+Zara supports single inheritance via the `extends` keyword. Class bodies contain field declarations and method definitions, each with an optional `public` or `private` access modifier (defaulting to `public` when omitted).
 
 ```ebnf
-class_decl     = "class" , ID , [ "extends" , ID ] , "{" , { class_member } , "}" ;
-class_member   = var_decl | func_decl ;
+class_decl     = "class" , ID , [ inheritance ] , "{" , { class_member } , "}" ;
+inheritance    = "extends" , ID ;
+class_member   = [ access_mod ] , ( field_decl | method_decl ) ;
+access_mod     = "public" | "private" ;
+
+field_decl     = var_decl ;
+method_decl    = func_decl ;
 ```
+
+### Accessing Members & Instantiating Objects
+* **Object creation:** `new ClassName(arg1, arg2)` (e.g., `SportsCar car = new SportsCar();`)
+* **Field access:** `obj.field`, `this.field`, `super.field`
+* **Field assignment:** `obj.field = value;`, `this.field = value;`, `super.field = value;`
+* **Method call:** `obj.method(args)`, `this.method(args)`, `super.method(args)`
 
 ---
 
