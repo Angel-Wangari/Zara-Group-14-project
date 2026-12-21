@@ -12,6 +12,7 @@ from parser.ast_nodes import (
     ExprStmt,
     FieldAccessNode,
     ForStmt,
+    FuncDecl,
     IndexExpr,
     IfStmt,
     MethodCallNode,
@@ -76,13 +77,19 @@ class TestDeclarations(unittest.TestCase):
 
 class TestClasses(unittest.TestCase):
     def test_class_with_inheritance(self):
-        program, parser = parse_program("class B extends A { int speed = 60; }")
+        program, parser = parse_program(
+            "class B extends A { int speed = 60; "
+            "func int getSpeed() { return speed; } string name; }"
+        )
         self.assertEqual(parser.errors, [])
         cls = program.declarations[0]
         self.assertIsInstance(cls, ClassDecl)
         self.assertEqual(cls.name.lexeme, "B")
         self.assertEqual(cls.parent.lexeme, "A")
-        self.assertEqual(len(cls.members), 1)
+        self.assertEqual(len(cls.members), 3)
+        self.assertIsInstance(cls.members[0], VarDecl)
+        self.assertIsInstance(cls.members[1], FuncDecl)
+        self.assertIsInstance(cls.members[2], VarDecl)
 
     def test_class_without_parent(self):
         program, parser = parse_program("class A { int x; string y; }")
