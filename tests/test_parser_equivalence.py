@@ -24,6 +24,14 @@ PROGRAMS = {
         "class V { int speed = 60; func int t(int d) { return d / speed; } } "
         "class S extends V { int boost = 2; }"
     ),
+    "class_hierarchy_and_members": (
+        "class Base { int value; func int getValue() { return value; } } "
+        "class Child extends Base { int extra; "
+        "func int getExtra() { return extra; } } "
+        "func void use() { Child obj = new Child(); "
+        "int fieldValue = obj.value; int methodValue = obj.getValue(); "
+        "obj.extra = obj.getExtra(); }"
+    ),
     "nested_blocks": "func void f() { { int y = 1; { y = 2; } } }",
 }
 
