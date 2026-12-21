@@ -204,11 +204,20 @@ class TACInstruction:
         elif self.op == TACOp.STORE_INDEX:
             line = f"{self.result}[{self.arg1}] = {self.arg2}"
         elif self.op == TACOp.LOAD_MEMBER:
-            line = f"{self.result} = {self.arg1}.{self.arg2}"
+            if self.arg2 is not None and self.arg2.kind == OperandKind.CONST:
+                line = f"{self.result} = *({self.arg1} + {self.arg2})"
+            else:
+                line = f"{self.result} = {self.arg1}.{self.arg2}"
         elif self.op == TACOp.STORE_MEMBER:
-            line = f"{self.result}.{self.arg1} = {self.arg2}"
+            if self.arg1 is not None and self.arg1.kind == OperandKind.CONST:
+                line = f"*({self.result} + {self.arg1}) = {self.arg2}"
+            else:
+                line = f"{self.result}.{self.arg1} = {self.arg2}"
         elif self.op == TACOp.NEW:
-            line = f"{self.result} = new {self.arg1}"
+            if self.arg2 is not None:
+                line = f"{self.result} = new {self.arg1}, {self.arg2}"
+            else:
+                line = f"{self.result} = new {self.arg1}"
         else:
             parts = [str(self.op.value)]
             if self.result is not None:
