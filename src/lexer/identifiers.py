@@ -31,6 +31,10 @@ KEYWORD_TABLE = {
     "class": TokenType.CLASS,
     "extends": TokenType.EXTENDS,
     "new": TokenType.NEW,
+    "this": TokenType.THIS,
+    "super": TokenType.SUPER,
+    "public": TokenType.PUBLIC,
+    "private": TokenType.PRIVATE,
     # Aliases
     "integer": TokenType.INTEGER,
     "function": TokenType.FUNCTION,

@@ -142,3 +142,47 @@ class ClassDecl(Node):
     name: Token
     parent: Optional[Token]
     members: List[Node] = field(default_factory=list)   # VarDecl | FuncDecl
+
+    # ---------- Week 9 OOP AST Nodes ----------
+@dataclass
+class ThisNode(Node):
+    """Represents a reference to the current object instance (`this`)."""
+    token: Token
+
+
+@dataclass
+class SuperNode(Node):
+    """Represents a reference to the parent class instance (`super`)."""
+    token: Token
+
+
+@dataclass
+class FieldAccessNode(Node):
+    """Represents field access such as `obj.field`, `this.field`, or `super.field`."""
+    obj: Node
+    field_name: Token
+
+
+@dataclass
+class MethodCallNode(Node):
+    """Represents a method call such as `obj.method(args)` or `this.method(args)`."""
+    receiver: Node
+    method_name: Token
+    arguments: List[Node] = field(default_factory=list)
+    token: Optional[Token] = None
+
+
+@dataclass
+class ObjectCreationNode(Node):
+    """Represents object instantiation: `new ClassName(args)`."""
+    class_name: Token
+    arguments: List[Node] = field(default_factory=list)
+
+
+@dataclass
+class ClassNode(Node):
+    """Represents a class declaration with optional parent, fields, and methods."""
+    name: Token
+    parent_class: Optional[Token] = None
+    fields: List[VarDecl] = field(default_factory=list)
+    methods: List[FuncDecl] = field(default_factory=list)

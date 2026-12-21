@@ -22,6 +22,10 @@ class TokenType(Enum):
     EXTENDS = auto()
     NEW = auto()
     METHOD = auto()
+    THIS = auto()
+    SUPER = auto()
+    PUBLIC = auto()
+    PRIVATE = auto()
 
     # Literals and identifiers
     IDENTIFIER = auto()
@@ -72,6 +76,10 @@ KEYWORDS = {
     "extends": TokenType.EXTENDS,
     "new": TokenType.NEW,
     "method": TokenType.METHOD,
+    "this": TokenType.THIS,
+    "super": TokenType.SUPER,
+    "public": TokenType.PUBLIC,
+    "private": TokenType.PRIVATE,
 }
 
 
