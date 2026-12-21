@@ -1,5 +1,6 @@
 from dataclasses import fields
 from typing import Any, Optional
+from src.oop.class_table import ClassTable
 
 from lexer.tokens import Token, TokenType
 from parser.ast_nodes import (
@@ -93,43 +94,62 @@ class SemanticAnalyzer:
         self._class_fields: dict[str, dict[str, Symbol]] = {}
         self._current_function = None
         self._current_class = None
+        self.class_table = ClassTable()
 
+    
     def _prepare_program(self, program: Program) -> None:
-        top_level_names: dict[str, Token] = {}
+        top_level_names = {}
+
         for declaration in program.declarations:
             name_token = self._declaration_name(declaration)
             if name_token is None:
                 continue
-            previous = top_level_names.get(name_token.lexeme)
-            if previous is not None:
+
+            if name_token.lexeme in top_level_names:
                 raise RedeclarationError(
                     name_token.lexeme,
                     name_token.line,
                     name_token.column,
-                    previous.line,
+                    top_level_names[name_token.lexeme].line,
                 )
+
             top_level_names[name_token.lexeme] = name_token
+
             if isinstance(declaration, ClassDecl):
                 self._classes[name_token.lexeme] = declaration
 
+        for name, declaration in self._classes.items():
+            fields = {}
+            methods = {}
+
+            for member in declaration.members:
+                if isinstance(member, VarDecl):
+                    fields[member.name.lexeme] = member
+                elif isinstance(member, FuncDecl):
+                    methods[member.name.lexeme] = member
+
+            self.class_table.register(
+                name,
+                declaration.parent.lexeme if declaration.parent else None,
+                fields,
+                methods,
+            )
+
+        self.class_table.validate()
+
         for class_name, declaration in self._classes.items():
-            if declaration.parent is not None and declaration.parent.lexeme not in self._classes:
-                raise UndeclaredSymbolError(
-                    declaration.parent.lexeme,
-                    declaration.parent.line,
-                    declaration.parent.column,
-                )
             self._prepare_class(class_name, declaration)
 
         for declaration in program.declarations:
             if isinstance(declaration, VarDecl):
-                symbol = self._make_symbol(
-                    declaration.var_type,
-                    declaration.name,
-                    Kind.VARIABLE,
-                    declaration.array_size,
+                self.scope_manager.define(
+                    self._make_symbol(
+                        declaration.var_type,
+                        declaration.name,
+                        Kind.VARIABLE,
+                        declaration.array_size,
+                    )
                 )
-                self.scope_manager.define(symbol)
             elif isinstance(declaration, FuncDecl):
                 self._validate_function_types(declaration)
                 self.function_validator.register(declaration)
@@ -449,87 +469,90 @@ class SemanticAnalyzer:
         self._require_compatible("integer", index_type, node.index, "index")
         return "unknown"
 
+
     def visit_MemberExpr(self, node: MemberExpr) -> str:
         owner = self._infer_type(node.obj)
-        member = self._class_fields.get(owner, {}).get(node.member.lexeme)
+        member = self.class_table.lookup_field(
+            owner, node.member.lexeme
+        )
+
         if member is None:
             raise UndeclaredSymbolError(
                 node.member.lexeme,
                 node.member.line,
                 node.member.column,
             )
-        return _symbol_type(member)
+
+        return _symbol_type(
+            self._make_symbol(
+                member.var_type,
+                member.name,
+                Kind.VARIABLE,
+                member.array_size,
+            )
+        )
+
 
     def visit_CallExpr(self, node: CallExpr) -> str:
         return self._infer_call_type(node)
 
+
     def visit_NewExpr(self, node: NewExpr) -> str:
         class_name = node.class_name.lexeme
+
         if class_name not in self._classes:
             raise UndeclaredSymbolError(
                 class_name,
                 node.class_name.line,
                 node.class_name.column,
             )
-        for argument in node.arguments:
-            self._infer_type(argument)
-        return class_name
 
-    def _infer_binary_type(self, node: BinaryExpr) -> str:
-        left_type = self._infer_type(node.left)
-        right_type = self._infer_type(node.right)
-        operator_type = node.operator.type
+        constructor = self.class_table.lookup_method(
+            class_name, class_name
+        )
 
-        if operator_type == TokenType.EQUAL_EQUAL:
-            if not _are_comparable(left_type, right_type):
-                raise TypeMismatchError(
-                    left_type,
-                    right_type,
-                    node.operator.line,
-                    node.operator.column,
-                    context="equality comparison",
+        arguments = [
+            self._infer_type(argument) for argument in node.arguments
+        ]
+
+        if constructor is None:
+            if arguments:
+                raise FunctionValidationError(
+                    f"Class '{class_name}' has no constructor accepting arguments",
+                    node.class_name.line,
+                    node.class_name.column,
                 )
-            return "boolean"
-
-        if operator_type == TokenType.GREATER:
-            if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
-                right_type
-            ):
-                raise TypeMismatchError(
-                    "numeric operands",
-                    f"{left_type} and {right_type}",
-                    node.operator.line,
-                    node.operator.column,
-                    context="comparison",
-                )
-            return "boolean"
-
-        if not _is_numeric_or_unknown(left_type) or not _is_numeric_or_unknown(
-            right_type
-        ):
-            raise TypeMismatchError(
-                "numeric operands",
-                f"{left_type} and {right_type}",
-                node.operator.line,
-                node.operator.column,
-                context="arithmetic",
+        else:
+            signature = self.function_validator.lookup(
+                class_name, constructor[0]
+            )
+            self.function_validator.validate_call(
+                signature,
+                arguments,
+                node.class_name.line,
+                node.class_name.column,
             )
 
-        # If either operand is unknown (for example, an array element whose
-        # element type is not tracked), the result cannot be inferred safely.
-        if "unknown" in (left_type, right_type):
-            return "unknown"
-        if operator_type == TokenType.SLASH or "float" in (left_type, right_type):
-            return "float"
-        return "integer"
+        return class_name
+
 
     def _infer_call_type(self, node: CallExpr) -> str:
         owner = None
+
         if isinstance(node.callee, VariableExpr):
             name = node.callee.name
+            signature = self.function_validator.lookup(name)
+
         elif isinstance(node.callee, MemberExpr):
             owner = self._infer_type(node.callee.obj)
             name = node.callee.member.lexeme
+            method = self.class_table.lookup_method(owner, name)
+
+            signature = (
+                self.function_validator.lookup(name, method[0])
+                if method else None
+            )
+
         else:
             raise FunctionValidationError(
                 "Call target is not a function or method",
@@ -537,17 +560,24 @@ class SemanticAnalyzer:
                 node.token.column,
             )
 
-        signature = self.function_validator.lookup(name, owner)
         if signature is None:
-            raise UndeclaredSymbolError(name, node.token.line, node.token.column)
-        argument_types = [self._infer_type(argument) for argument in node.arguments]
+            raise UndeclaredSymbolError(
+                name, node.token.line, node.token.column
+            )
+
+        arguments = [
+            self._infer_type(argument) for argument in node.arguments
+        ]
+
         self.function_validator.validate_call(
             signature,
-            argument_types,
+            arguments,
             node.token.line,
             node.token.column,
         )
+
         return signature.return_type
+
 
     def _require_compatible(
         self,
