@@ -7,13 +7,18 @@ from parser.ast_nodes import (
     Block,
     CallExpr,
     ClassDecl,
+    ClassNode,
     DoWhileStmt,
     ExprStmt,
+    FieldAccessNode,
     ForStmt,
+    FuncDecl,
     IndexExpr,
     IfStmt,
+    MethodCallNode,
     MemberExpr,
     NewExpr,
+    ObjectCreationNode,
     Program,
     ReturnStmt,
     VarDecl,
@@ -72,19 +77,51 @@ class TestDeclarations(unittest.TestCase):
 
 class TestClasses(unittest.TestCase):
     def test_class_with_inheritance(self):
-        program, parser = parse_program("class B extends A { int speed = 60; }")
+        program, parser = parse_program(
+            "class B extends A { int speed = 60; "
+            "func int getSpeed() { return speed; } string name; }"
+        )
         self.assertEqual(parser.errors, [])
         cls = program.declarations[0]
         self.assertIsInstance(cls, ClassDecl)
         self.assertEqual(cls.name.lexeme, "B")
         self.assertEqual(cls.parent.lexeme, "A")
-        self.assertEqual(len(cls.members), 1)
+        self.assertEqual(len(cls.members), 3)
+        self.assertIsInstance(cls.members[0], VarDecl)
+        self.assertIsInstance(cls.members[1], FuncDecl)
+        self.assertIsInstance(cls.members[2], VarDecl)
 
     def test_class_without_parent(self):
         program, parser = parse_program("class A { int x; string y; }")
         self.assertEqual(parser.errors, [])
         self.assertIsNone(program.declarations[0].parent)
         self.assertEqual(len(program.declarations[0].members), 2)
+
+    def test_oop_class_declaration_helper(self):
+        parser = make_parser(
+            "class B extends A { int x; func int getX() { return x; } }"
+        )
+        cls = parser.parseClassDeclaration()
+        self.assertIsInstance(cls, ClassNode)
+        self.assertEqual(cls.name.lexeme, "B")
+        self.assertEqual(cls.parent_class.lexeme, "A")
+        self.assertEqual(len(cls.fields), 1)
+        self.assertEqual(len(cls.methods), 1)
+
+    def test_inheritance_clause_helper(self):
+        parser = make_parser("extends Parent {")
+        parent = parser.parseInheritanceClause()
+        self.assertEqual(parent.lexeme, "Parent")
+        self.assertEqual(parser.current().type.name, "LBRACE")
+
+        parser = make_parser("{")
+        self.assertIsNone(parser.parseInheritanceClause())
+
+    def test_oop_object_creation_helper(self):
+        creation = make_parser("new Car(1, 2)").parseObjectCreation()
+        self.assertIsInstance(creation, ObjectCreationNode)
+        self.assertEqual(creation.class_name.lexeme, "Car")
+        self.assertEqual(len(creation.arguments), 2)
 
 
 class TestStatements(unittest.TestCase):
@@ -199,6 +236,20 @@ class TestStatements(unittest.TestCase):
         call = stmt.initializer
         self.assertIsInstance(call, CallExpr)
         self.assertIsInstance(call.callee, MemberExpr)
+
+    def test_oop_method_and_field_access_helpers(self):
+        receiver = make_parser("car").parse_expression()
+        method_parser = make_parser(".fastTravel(240)")
+        call = method_parser.parseMethodCall(receiver)
+        self.assertIsInstance(call, MethodCallNode)
+        self.assertEqual(call.receiver.name, "car")
+        self.assertEqual(call.method_name.lexeme, "fastTravel")
+        self.assertEqual(len(call.arguments), 1)
+
+        field_parser = make_parser(".speed")
+        access = field_parser.parseFieldAccess(receiver)
+        self.assertIsInstance(access, FieldAccessNode)
+        self.assertEqual(access.field_name.lexeme, "speed")
 
     def test_return(self):
         block = parse_block("{ return 1; return; }")

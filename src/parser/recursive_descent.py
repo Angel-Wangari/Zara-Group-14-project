@@ -8,17 +8,24 @@ from parser.ast_nodes import (
     Block,
     CallExpr,
     ClassDecl,
+    ClassNode,
     DoWhileStmt,
     ExprStmt,
+    FieldAccessNode,
     ForStmt,
+    FuncDecl,
     IndexExpr,
     IfStmt,
     LiteralExpr,
+    MethodCallNode,
     MemberExpr,
     NewExpr,
     Node,
+    ObjectCreationNode,
     Program,
     ReturnStmt,
+    ThisNode,
+    SuperNode,
     VarDecl,
     VariableExpr,
 )
@@ -132,9 +139,7 @@ class Parser(ExprAssignParser):
     def parse_class(self) -> ClassDecl:
         self.expect(TokenType.CLASS, "Expected 'class'")
         name = self.expect(TokenType.IDENTIFIER, "Expected class name")
-        parent = None
-        if self.match(TokenType.EXTENDS):
-            parent = self.expect(TokenType.IDENTIFIER, "Expected parent class name")
+        parent = self.parseInheritanceClause()
         self.expect(TokenType.LBRACE, "Expected '{' before class body")
 
         members: List[Node] = []
@@ -149,7 +154,32 @@ class Parser(ExprAssignParser):
         self.expect(TokenType.RBRACE, "Expected '}' after class body")
         return ClassDecl(name, parent, members)
 
-   
+    def parseClassDeclaration(self) -> ClassNode:
+        """Parse a class into the dedicated OOP AST representation."""
+        self.expect(TokenType.CLASS, "Expected 'class'")
+        name = self.expect(TokenType.IDENTIFIER, "Expected class name")
+        parent = self.parseInheritanceClause()
+        self.expect(TokenType.LBRACE, "Expected '{' before class body")
+
+        fields: List[VarDecl] = []
+        methods: List[FuncDecl] = []
+        while not self.check(TokenType.RBRACE) and not self.is_at_end():
+            if self.check(TokenType.FUNC):
+                methods.append(self.parse_function())
+            elif self.is_var_decl_start():
+                fields.append(self.parse_var_decl())
+            else:
+                raise ParseError("Expected field or method in class body", self.current())
+
+        self.expect(TokenType.RBRACE, "Expected '}' after class body")
+        return ClassNode(name, parent, fields, methods)
+
+    def parseInheritanceClause(self) -> Optional[Token]:
+        """Parse an optional `extends ClassName` clause."""
+        if not self.match(TokenType.EXTENDS):
+            return None
+        return self.expect(TokenType.IDENTIFIER, "Expected parent class name")
+
     def parse_function(self) -> Node:
         return parse_function(self)
 
@@ -293,9 +323,23 @@ class Parser(ExprAssignParser):
                 index = self.parse_expression()
                 self.expect(TokenType.RBRACKET, "Expected ']' after index expression")
                 expr = IndexExpr(target=expr, index=index, token=tok)
-            elif self.match(TokenType.DOT):
-                member = self.expect(TokenType.IDENTIFIER, "Expected member name after '.'")
-                expr = MemberExpr(obj=expr, member=member)
+            elif self.check(TokenType.DOT) and self.peek().type == TokenType.IDENTIFIER:
+                if self.peek(2).type == TokenType.LPAREN:
+                    method_call = self.parseMethodCall(expr)
+                    expr = CallExpr(
+                        callee=MemberExpr(
+                            obj=method_call.receiver,
+                            member=method_call.method_name,
+                        ),
+                        arguments=method_call.arguments,
+                        token=method_call.token,
+                    )
+                else:
+                    field_access = self.parseFieldAccess(expr)
+                    expr = MemberExpr(
+                        obj=field_access.obj,
+                        member=field_access.field_name,
+                    )
             elif self.check(TokenType.LPAREN):
                 tok = self.advance()
                 args = self.parse_arguments()
@@ -303,6 +347,30 @@ class Parser(ExprAssignParser):
                 expr = CallExpr(callee=expr, arguments=args, token=tok)
             else:
                 return expr
+
+    def parseObjectCreation(self) -> ObjectCreationNode:
+        """Parse `new ClassName(arguments)`."""
+        self.expect(TokenType.NEW, "Expected 'new'")
+        class_name = self.expect(TokenType.IDENTIFIER, "Expected class name after 'new'")
+        self.expect(TokenType.LPAREN, "Expected '(' after class name")
+        args = self.parse_arguments()
+        self.expect(TokenType.RPAREN, "Expected ')' after arguments")
+        return ObjectCreationNode(class_name=class_name, arguments=args)
+
+    def parseMethodCall(self, receiver: Node) -> MethodCallNode:
+        """Parse a method call suffix on an already-parsed receiver."""
+        self.expect(TokenType.DOT, "Expected '.' before method name")
+        method_name = self.expect(TokenType.IDENTIFIER, "Expected method name after '.'")
+        token = self.expect(TokenType.LPAREN, "Expected '(' after method name")
+        args = self.parse_arguments()
+        self.expect(TokenType.RPAREN, "Expected ')' after arguments")
+        return MethodCallNode(receiver, method_name, args, token)
+
+    def parseFieldAccess(self, receiver: Node) -> FieldAccessNode:
+        """Parse a field access suffix on an already-parsed receiver."""
+        self.expect(TokenType.DOT, "Expected '.' before field name")
+        field_name = self.expect(TokenType.IDENTIFIER, "Expected field name after '.'")
+        return FieldAccessNode(receiver, field_name)
 
     def parse_atom(self) -> Node:
         tok = self.current()
@@ -320,12 +388,14 @@ class Parser(ExprAssignParser):
             self.advance()
             return VariableExpr(name=tok.lexeme, token=tok)
         if tok.type == TokenType.NEW:
+            creation = self.parseObjectCreation()
+            return NewExpr(class_name=creation.class_name, arguments=creation.arguments)
+        if tok.type == TokenType.THIS:
             self.advance()
-            class_name = self.expect(TokenType.IDENTIFIER, "Expected class name after 'new'")
-            self.expect(TokenType.LPAREN, "Expected '(' after class name")
-            args = self.parse_arguments()
-            self.expect(TokenType.RPAREN, "Expected ')' after arguments")
-            return NewExpr(class_name=class_name, arguments=args)
+            return ThisNode(tok)
+        if tok.type == TokenType.SUPER:
+            self.advance()
+            return SuperNode(tok)
         if tok.type == TokenType.LPAREN:
             self.advance()
             inner = self.parse_expression()
