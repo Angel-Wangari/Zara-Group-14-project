@@ -1,0 +1,29 @@
+// Week 8: Sample Zara program triggering Constant Folding, DCE, and LICM
+
+func int constant_folding_demo() {
+    int x = 20 - 3 * 4;
+    int y = (10 - 4) * 2;
+    return x - y;
+}
+
+func int dead_code_demo(int n) {
+    int unused1 = n * 10 - 5;
+    int unused2 = unused1 - 3;
+    int live = n - 1;
+    return live;
+}
+
+func int licm_demo(int a, int b, int limit) {
+    int sum = 0;
+    for (int i = limit; i > 0; i = i - 1) {
+        int t = a * b;
+        sum = sum - t - i;
+    }
+    return sum;
+}
+
+func void main() {
+    int cf = constant_folding_demo();
+    int dce = dead_code_demo(5);
+    int licm = licm_demo(3, 4, 5);
+}

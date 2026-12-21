@@ -21,7 +21,11 @@ from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
 from src.translation.sdt import SDTTranslator
 from src.translation.trace import TracingSDTTranslator
 from src.ir.zara_tac_generator import ZaraTACGenerator
-from src.ir.tac_printer import print_tac
+from src.ir.tac_printer import format_tac, print_tac
+from src.optimizer.constant_folding import ConstantFoldingPass
+from src.optimizer.dead_code import DeadCodeEliminationPass
+from src.optimizer.loop_invariant import LoopInvariantCodeMotionPass
+from src.optimizer.pass_manager import OptimizationResult, OptimizerError, PassManager
 
 LINE = "-" * 65
 
@@ -56,6 +60,43 @@ def run_semantic_analysis(ast, reporter):
     return not reporter.has_errors()
 
 
+def optimize_tac(tac_instructions):
+    """Run the default TAC optimization pipeline."""
+    manager = PassManager.with_default_order([
+        ConstantFoldingPass(),
+        DeadCodeEliminationPass(),
+        LoopInvariantCodeMotionPass(),
+    ])
+    return manager.run(tac_instructions)
+
+
+def format_optimization_report(before_instructions, opt_result: OptimizationResult) -> str:
+    """Build a before-vs-after comparison report for TAC optimization."""
+    before_count = len(before_instructions)
+    after_count = len(opt_result.instructions)
+    removed = before_count - after_count
+    pct = (removed / before_count * 100.0) if before_count else 0.0
+
+    before_lines = format_tac(before_instructions).splitlines()
+    after_lines = format_tac(opt_result.instructions).splitlines()
+    left_width = max((len(line) for line in before_lines), default=20)
+    left_width = max(left_width, len("BEFORE (Unoptimized)"))
+
+    rows = [
+        f"Instructions : {before_count} -> {after_count} (delta: {-removed:+d}, {pct:.1f}% reduction)",
+        f"Iterations   : {opt_result.iterations}",
+        "",
+        f"{'BEFORE (Unoptimized)':<{left_width}} | AFTER (Optimized)",
+        f"{'-' * left_width}-+-{'-' * 30}",
+    ]
+    total_rows = max(len(before_lines), len(after_lines))
+    for i in range(total_rows):
+        left = before_lines[i] if i < len(before_lines) else ""
+        right = after_lines[i] if i < len(after_lines) else ""
+        rows.append(f"{left:<{left_width}} | {right}")
+    return "\n".join(rows)
+
+
 def build_arg_parser():
     cli = argparse.ArgumentParser(description="Zara compiler front end")
     cli.add_argument("source_file", help="path to a .zara file")
@@ -72,6 +113,10 @@ def build_arg_parser():
         help="print synthesized place and code attributes for each AST node",
     )
     cli.add_argument("--tokens", action="store_true", help="also print the token table")
+    cli.add_argument(
+        "--no-optimize", action="store_true",
+        help="skip TAC optimization passes",
+    )
     return cli
 
 
@@ -159,12 +204,32 @@ def main():
         print(code)
     print("Syntax-directed translation completed.")
 
-    print(f"\nThree-Address Code (TAC): {file_path}")
+    print(f"\nThree-Address Code (Unoptimized TAC): {file_path}")
     print(LINE)
     tac_generator = ZaraTACGenerator()
     tac_instructions = tac_generator.generate(ast)
     print_tac(tac_instructions)
-    print("TAC generation completed.")
+    print("Unoptimized TAC generation completed.")
+
+    if not args.no_optimize:
+        print(f"\nTAC Optimization Passes: {file_path}")
+        print(LINE)
+        try:
+            opt_result = optimize_tac(tac_instructions)
+        except OptimizerError as error:
+            print(f"Optimization error: {error}")
+            return 1
+        print(opt_result.summary() or "(no passes run)")
+        print(f"Completed in {opt_result.iterations} iteration(s).")
+
+        print(f"\nThree-Address Code (Optimized TAC): {file_path}")
+        print(LINE)
+        print_tac(opt_result.instructions)
+        print("Optimized TAC generation completed.")
+
+        print(f"\nOptimization Comparison Report: {file_path}")
+        print(LINE)
+        print(format_optimization_report(tac_instructions, opt_result))
     return 0
 
 
