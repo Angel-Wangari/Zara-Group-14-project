@@ -137,6 +137,41 @@ class TestTACCodeGenerator(unittest.TestCase):
             ["li $t0, 12", "li $t1, 1", "add $t2, $t0, $t1", "sw $t2, t0"],
         )
 
+    def test_emits_global_constant_initializers_in_data_section(self):
+        instructions = [
+            TACInstruction(
+                TACOp.ASSIGN,
+                self.operand(OperandKind.VAR, "limit"),
+                self.operand(OperandKind.CONST, 42),
+            ),
+            TACInstruction(
+                TACOp.ADD,
+                self.operand(OperandKind.TEMP, "t0"),
+                self.operand(OperandKind.VAR, "limit"),
+                self.operand(OperandKind.CONST, 1),
+            ),
+            TACInstruction(
+                TACOp.ASSIGN,
+                self.operand(OperandKind.VAR, "next_limit"),
+                self.operand(OperandKind.TEMP, "t0"),
+            ),
+        ]
+
+        lines = TACCodeGenerator().generate(instructions)
+
+        self.assertEqual(
+            lines[:3],
+            [
+                ".data",
+                "limit: .word 42",
+                ".text",
+            ],
+        )
+        self.assertEqual(
+            [line.mnemonic for line in lines[3:]],
+            ["lw", "li", "add", "sw", "lw", "sw"],
+        )
+
     def test_rejects_unsupported_tac_operations(self):
         instruction = TACInstruction(TACOp.LABEL, self.operand(OperandKind.LABEL, "L0"))
 

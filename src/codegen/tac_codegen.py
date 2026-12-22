@@ -23,7 +23,39 @@ class TACCodeGenerator(CodeGenerator):
     ) -> List[Union[AssemblyInstruction, str]]:
         """Generate assembly for a sequence of supported TAC instructions."""
         self.reset()
-        for instruction in instructions:
+        tac_instructions = list(instructions)
+        global_data: dict[str, int] = {}
+        runtime_instructions: List[TACInstruction] = []
+        in_global_scope = True
+
+        for instruction in tac_instructions:
+            if not isinstance(instruction, TACInstruction):
+                raise TypeError("Expected a TACInstruction")
+            if instruction.op == TACOp.FUNC_BEGIN:
+                in_global_scope = False
+
+            if in_global_scope and instruction.result is not None:
+                result = instruction.result
+                if (
+                    instruction.op == TACOp.ASSIGN
+                    and result.kind == OperandKind.VAR
+                    and instruction.arg1 is not None
+                    and instruction.arg1.kind == OperandKind.CONST
+                    and isinstance(instruction.arg1.value, (int, bool))
+                ):
+                    name = self._memory_operand(result, "result")
+                    global_data[name] = int(instruction.arg1.value)
+                    continue
+
+            runtime_instructions.append(instruction)
+
+        if global_data:
+            self.emit_directive(".data")
+            for name, value in global_data.items():
+                self.emit_line(f"{name}: .word {value}")
+            self.emit_directive(".text")
+
+        for instruction in runtime_instructions:
             self.generate_instruction(instruction)
         return self.get_instructions()
 

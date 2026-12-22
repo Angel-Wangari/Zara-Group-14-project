@@ -49,6 +49,8 @@ while pseudo-instructions use the forms shown below.
 
 Loads and stores may also use a global data label directly, such as
 `lw $t0, count` and `sw $t0, count`.
+Top-level TAC assignments of integer or boolean constants to variables are
+emitted as initialized `.word` entries in `.data`.
 
 ### Integer arithmetic
 
