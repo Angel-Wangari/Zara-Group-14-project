@@ -7,7 +7,6 @@ used by the Zara code-generation passes.
 from dataclasses import dataclass
 from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Union
 
-
 @dataclass(frozen=True)
 class AssemblyInstruction:
     """A single target-ISA assembly instruction."""
