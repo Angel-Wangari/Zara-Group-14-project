@@ -1,0 +1,536 @@
+﻿
+Lexical analysis completed.
+
+Syntax analysis, top-down (recursive descent): samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+Program
+  declarations:
+    ClassDecl
+      name: IDENTIFIER('Account')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('balance')
+          initializer:
+            LiteralExpr
+              value: 100
+              token: INT_LIT('100')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('deposit')
+          params:
+            Param
+              param_type: INT('int')
+              name: IDENTIFIER('amount')
+          body:
+            Block
+              statements:
+                AssignStmt
+                  target:
+                    VariableExpr
+                      name: 'balance'
+                      token: IDENTIFIER('balance')
+                  value:
+                    BinaryExpr
+                      left:
+                        VariableExpr
+                          name: 'balance'
+                          token: IDENTIFIER('balance')
+                      operator: MINUS('-')
+                      right:
+                        VariableExpr
+                          name: 'amount'
+                          token: IDENTIFIER('amount')
+                  token: ASSIGN('=')
+                ReturnStmt
+                  value:
+                    VariableExpr
+                      name: 'balance'
+                      token: IDENTIFIER('balance')
+                  token: RETURN('return')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('withdraw')
+          params:
+            Param
+              param_type: INT('int')
+              name: IDENTIFIER('amount')
+            Param
+              param_type: INT('int')
+              name: IDENTIFIER('fee')
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    BinaryExpr
+                      left:
+                        BinaryExpr
+                          left:
+                            VariableExpr
+                              name: 'balance'
+                              token: IDENTIFIER('balance')
+                          operator: MINUS('-')
+                          right:
+                            VariableExpr
+                              name: 'amount'
+                              token: IDENTIFIER('amount')
+                      operator: MINUS('-')
+                      right:
+                        VariableExpr
+                          name: 'fee'
+                          token: IDENTIFIER('fee')
+                  token: RETURN('return')
+    ClassDecl
+      name: IDENTIFIER('Savings')
+      parent: IDENTIFIER('Account')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('rate')
+          initializer:
+            LiteralExpr
+              value: 2
+              token: INT_LIT('2')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('interest')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    BinaryExpr
+                      left:
+                        VariableExpr
+                          name: 'rate'
+                          token: IDENTIFIER('rate')
+                      operator: STAR('*')
+                      right:
+                        LiteralExpr
+                          value: 10
+                          token: INT_LIT('10')
+                  token: RETURN('return')
+    FuncDecl
+      return_type: INT('int')
+      name: IDENTIFIER('total')
+      params:
+        Param
+          param_type: IDENTIFIER('Account')
+          name: IDENTIFIER('first')
+        Param
+          param_type: IDENTIFIER('Account')
+          name: IDENTIFIER('second')
+      body:
+        Block
+          statements:
+            ReturnStmt
+              value:
+                BinaryExpr
+                  left:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'first'
+                          token: IDENTIFIER('first')
+                      member: IDENTIFIER('balance')
+                  operator: MINUS('-')
+                  right:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'second'
+                          token: IDENTIFIER('second')
+                      member: IDENTIFIER('balance')
+              token: RETURN('return')
+    FuncDecl
+      return_type: VOID('void')
+      name: IDENTIFIER('main')
+      params: []
+      body:
+        Block
+          statements:
+            VarDecl
+              var_type: IDENTIFIER('Account')
+              name: IDENTIFIER('plain')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Account')
+                  arguments: []
+            VarDecl
+              var_type: IDENTIFIER('Savings')
+              name: IDENTIFIER('fund')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Savings')
+                  arguments: []
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('a')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'plain'
+                          token: IDENTIFIER('plain')
+                      member: IDENTIFIER('deposit')
+                  arguments:
+                    LiteralExpr
+                      value: 50
+                      token: INT_LIT('50')
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('b')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'fund'
+                          token: IDENTIFIER('fund')
+                      member: IDENTIFIER('withdraw')
+                  arguments:
+                    LiteralExpr
+                      value: 20
+                      token: INT_LIT('20')
+                    LiteralExpr
+                      value: 1
+                      token: INT_LIT('1')
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('c')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'fund'
+                          token: IDENTIFIER('fund')
+                      member: IDENTIFIER('interest')
+                  arguments: []
+                  token: LPAREN('(')
+            AssignStmt
+              target:
+                MemberExpr
+                  obj:
+                    VariableExpr
+                      name: 'fund'
+                      token: IDENTIFIER('fund')
+                  member: IDENTIFIER('rate')
+              value:
+                LiteralExpr
+                  value: 3
+                  token: INT_LIT('3')
+              token: ASSIGN('=')
+            VarDecl
+              var_type: IDENTIFIER('Account')
+              name: IDENTIFIER('other')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Account')
+                  arguments: []
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('d')
+              initializer:
+                CallExpr
+                  callee:
+                    VariableExpr
+                      name: 'total'
+                      token: IDENTIFIER('total')
+                  arguments:
+                    VariableExpr
+                      name: 'plain'
+                      token: IDENTIFIER('plain')
+                    VariableExpr
+                      name: 'other'
+                      token: IDENTIFIER('other')
+                  token: LPAREN('(')
+-----------------------------------------------------------------
+Syntax analysis completed.
+
+Semantic analysis: samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+Semantic analysis completed (0 errors).
+
+Class table: samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+Class hierarchy:
+  Account
+    Savings
+
+Class Account   (object size: 4 bytes)
+  fields:
+    balance        offset 0
+  methods:
+    deposit        -> Account.deposit
+    withdraw       -> Account.withdraw
+
+Class Savings extends Account   (object size: 8 bytes)
+  fields:
+    balance        offset 0     inherited from Account
+    rate           offset 4
+  methods:
+    deposit        -> Account.deposit           inherited
+    interest       -> Savings.interest
+    withdraw       -> Account.withdraw          inherited
+-----------------------------------------------------------------
+
+Syntax-directed translation: samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+class Account:
+declare int balance
+balance = 100
+func deposit:
+begin_function deposit(amount)
+t1 = balance - amount
+balance = t1
+return balance
+end_function deposit
+func withdraw:
+begin_function withdraw(amount, fee)
+t2 = balance - amount
+t3 = t2 - fee
+return t3
+end_function withdraw
+end_class Account
+class Savings extends Account:
+declare int rate
+rate = 2
+func interest:
+begin_function interest()
+t4 = rate * 10
+return t4
+end_function interest
+end_class Savings
+func total:
+begin_function total(first, second)
+t5 = first.balance - second.balance
+return t5
+end_function total
+func main:
+begin_function main()
+declare Account plain
+t6 = new Account
+plain = t6
+declare Savings fund
+t7 = new Savings
+fund = t7
+declare int a
+param 50
+t8 = call plain.deposit, 1
+a = t8
+declare int b
+param 20
+param 1
+t9 = call fund.withdraw, 2
+b = t9
+declare int c
+t10 = call fund.interest, 0
+c = t10
+fund.rate = 3
+declare Account other
+t11 = new Account
+other = t11
+declare int d
+param plain
+param other
+t12 = call total, 2
+d = t12
+end_function main
+Syntax-directed translation completed.
+
+Three-Address Code (Unoptimized TAC): samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+ 1: class_begin Account
+ 2: balance = 100
+ 3: func_begin Account.deposit
+ 4: param_decl int amount
+ 5: t0 = balance - amount
+ 6: balance = t0
+ 7: return balance
+ 8: func_end Account.deposit
+ 9: func_begin Account.withdraw
+10: param_decl int amount
+11: param_decl int fee
+12: t1 = balance - amount
+13: t2 = t1 - fee
+14: return t2
+15: func_end Account.withdraw
+16: class_end Account
+17: class_begin Savings
+18: rate = 2
+19: func_begin Savings.interest
+20: t3 = rate * 10
+21: return t3
+22: func_end Savings.interest
+23: class_end Savings
+24: func_begin total
+25: param_decl Account first
+26: param_decl Account second
+27: t4 = first.balance
+28: t5 = second.balance
+29: t6 = t4 - t5
+30: return t6
+31: func_end total
+32: func_begin main
+33: t7 = new Account, 4
+34: plain = t7
+35: t8 = new Savings, 8
+36: fund = t8
+37: param plain
+38: param 50
+39: t9 = call Account.deposit, 2
+40: a = t9
+41: param fund
+42: param 20
+43: param 1
+44: t10 = call Account.withdraw, 3
+45: b = t10
+46: param fund
+47: t11 = call Savings.interest, 1
+48: c = t11
+49: *(fund + 4) = 3
+50: t12 = new Account, 4
+51: other = t12
+52: param plain
+53: param other
+54: t13 = call total, 2
+55: d = t13
+56: func_end main
+Unoptimized TAC generation completed.
+
+TAC Optimization Passes: samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+round 1  constant_folding               56 -> 56   no change
+round 1  dead_code_elimination          56 -> 50   changed
+round 1  loop_invariant_code_motion     50 -> 50   no change
+round 2  constant_folding               50 -> 50   no change
+round 2  dead_code_elimination          50 -> 50   no change
+round 2  loop_invariant_code_motion     50 -> 50   no change
+Completed in 2 iteration(s).
+
+Three-Address Code (Optimized TAC): samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+ 1: class_begin Account
+ 2: func_begin Account.deposit
+ 3: param_decl int amount
+ 4: t0 = balance - amount
+ 5: balance = t0
+ 6: return balance
+ 7: func_end Account.deposit
+ 8: func_begin Account.withdraw
+ 9: param_decl int amount
+10: param_decl int fee
+11: t1 = balance - amount
+12: t2 = t1 - fee
+13: return t2
+14: func_end Account.withdraw
+15: class_end Account
+16: class_begin Savings
+17: func_begin Savings.interest
+18: t3 = rate * 10
+19: return t3
+20: func_end Savings.interest
+21: class_end Savings
+22: func_begin total
+23: param_decl Account first
+24: param_decl Account second
+25: t4 = first.balance
+26: t5 = second.balance
+27: t6 = t4 - t5
+28: return t6
+29: func_end total
+30: func_begin main
+31: t7 = new Account, 4
+32: plain = t7
+33: t8 = new Savings, 8
+34: fund = t8
+35: param plain
+36: param 50
+37: t9 = call Account.deposit, 2
+38: param fund
+39: param 20
+40: param 1
+41: t10 = call Account.withdraw, 3
+42: param fund
+43: t11 = call Savings.interest, 1
+44: *(fund + 4) = 3
+45: t12 = new Account, 4
+46: other = t12
+47: param plain
+48: param other
+49: t13 = call total, 2
+50: func_end main
+Optimized TAC generation completed.
+
+Optimization Comparison Report: samples\valid\week09_objects_and_calls.zara
+-----------------------------------------------------------------
+Instructions : 56 -> 50 (delta: -6, 10.7% reduction)
+Iterations   : 2
+
+BEFORE (Unoptimized)               | AFTER (Optimized)
+-----------------------------------+-------------------------------
+ 1: class_begin Account            |  1: class_begin Account
+ 2: balance = 100                  |  2: func_begin Account.deposit
+ 3: func_begin Account.deposit     |  3: param_decl int amount
+ 4: param_decl int amount          |  4: t0 = balance - amount
+ 5: t0 = balance - amount          |  5: balance = t0
+ 6: balance = t0                   |  6: return balance
+ 7: return balance                 |  7: func_end Account.deposit
+ 8: func_end Account.deposit       |  8: func_begin Account.withdraw
+ 9: func_begin Account.withdraw    |  9: param_decl int amount
+10: param_decl int amount          | 10: param_decl int fee
+11: param_decl int fee             | 11: t1 = balance - amount
+12: t1 = balance - amount          | 12: t2 = t1 - fee
+13: t2 = t1 - fee                  | 13: return t2
+14: return t2                      | 14: func_end Account.withdraw
+15: func_end Account.withdraw      | 15: class_end Account
+16: class_end Account              | 16: class_begin Savings
+17: class_begin Savings            | 17: func_begin Savings.interest
+18: rate = 2                       | 18: t3 = rate * 10
+19: func_begin Savings.interest    | 19: return t3
+20: t3 = rate * 10                 | 20: func_end Savings.interest
+21: return t3                      | 21: class_end Savings
+22: func_end Savings.interest      | 22: func_begin total
+23: class_end Savings              | 23: param_decl Account first
+24: func_begin total               | 24: param_decl Account second
+25: param_decl Account first       | 25: t4 = first.balance
+26: param_decl Account second      | 26: t5 = second.balance
+27: t4 = first.balance             | 27: t6 = t4 - t5
+28: t5 = second.balance            | 28: return t6
+29: t6 = t4 - t5                   | 29: func_end total
+30: return t6                      | 30: func_begin main
+31: func_end total                 | 31: t7 = new Account, 4
+32: func_begin main                | 32: plain = t7
+33: t7 = new Account, 4            | 33: t8 = new Savings, 8
+34: plain = t7                     | 34: fund = t8
+35: t8 = new Savings, 8            | 35: param plain
+36: fund = t8                      | 36: param 50
+37: param plain                    | 37: t9 = call Account.deposit, 2
+38: param 50                       | 38: param fund
+39: t9 = call Account.deposit, 2   | 39: param 20
+40: a = t9                         | 40: param 1
+41: param fund                     | 41: t10 = call Account.withdraw, 3
+42: param 20                       | 42: param fund
+43: param 1                        | 43: t11 = call Savings.interest, 1
+44: t10 = call Account.withdraw, 3 | 44: *(fund + 4) = 3
+45: b = t10                        | 45: t12 = new Account, 4
+46: param fund                     | 46: other = t12
+47: t11 = call Savings.interest, 1 | 47: param plain
+48: c = t11                        | 48: param other
+49: *(fund + 4) = 3                | 49: t13 = call total, 2
+50: t12 = new Account, 4           | 50: func_end main
+51: other = t12                    | 
+52: param plain                    | 
+53: param other                    | 
+54: t13 = call total, 2            | 
+55: d = t13                        | 
+56: func_end main                  | 

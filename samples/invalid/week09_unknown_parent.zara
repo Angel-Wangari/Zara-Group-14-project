@@ -1,0 +1,7 @@
+class Truck extends Machine {
+    int load = 10;
+}
+
+func void main() {
+    Truck t = new Truck();
+}

@@ -1,0 +1,35 @@
+class Account {
+    int balance = 100;
+
+    func int deposit(int amount) {
+        balance = balance - amount;
+        return balance;
+    }
+
+    func int withdraw(int amount, int fee) {
+        return balance - amount - fee;
+    }
+}
+
+class Savings extends Account {
+    int rate = 2;
+
+    func int interest() {
+        return rate * 10;
+    }
+}
+
+func int total(Account first, Account second) {
+    return first.balance - second.balance;
+}
+
+func void main() {
+    Account plain = new Account();
+    Savings fund = new Savings();
+    int a = plain.deposit(50);
+    int b = fund.withdraw(20, 1);
+    int c = fund.interest();
+    fund.rate = 3;
+    Account other = new Account();
+    int d = total(plain, other);
+}

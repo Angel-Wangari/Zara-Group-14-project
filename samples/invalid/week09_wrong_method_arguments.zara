@@ -1,0 +1,11 @@
+class Calculator {
+    func int subtract(int a, int b) {
+        return a - b;
+    }
+}
+
+func void main() {
+    Calculator calc = new Calculator();
+    int x = calc.subtract(5);
+    int y = calc.subtract(5, "two");
+}
