@@ -7,6 +7,7 @@ from src.codegen.machine_code import (
     RegisterAllocator,
     RegisterPool,
 )
+from src.codegen.tac_codegen import TACCodeGenerator
 
 __all__ = [
     "AssemblyInstruction",
@@ -14,4 +15,5 @@ __all__ = [
     "LabelGenerator",
     "RegisterAllocator",
     "RegisterPool",
+    "TACCodeGenerator",
 ]

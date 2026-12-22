@@ -47,6 +47,9 @@ while pseudo-instructions use the forms shown below.
 | `lw` | `lw $d, offset($b)` | Load a word from memory at `$b + offset`. |
 | `sw` | `sw $s, offset($b)` | Store `$s` at memory at `$b + offset`. |
 
+Loads and stores may also use a global data label directly, such as
+`lw $t0, count` and `sw $t0, count`.
+
 ### Integer arithmetic
 
 | Mnemonic | Syntax | Semantics |
