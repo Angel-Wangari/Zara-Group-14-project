@@ -21,6 +21,7 @@ from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
 from src.translation.sdt import SDTTranslator
 from src.translation.trace import TracingSDTTranslator
 from src.ir.zara_tac_generator import ZaraTACGenerator
+from src.oop.class_report import build_class_table, format_class_report
 from src.ir.tac_printer import format_tac, print_tac
 from src.optimizer.constant_folding import ConstantFoldingPass
 from src.optimizer.dead_code import DeadCodeEliminationPass
@@ -112,6 +113,10 @@ def build_arg_parser():
         "--translation-trace", action="store_true",
         help="print synthesized place and code attributes for each AST node",
     )
+    cli.add_argument(
+        "--classes", action="store_true",
+        help="print the class hierarchy, object layouts and method lookup table",
+    )
     cli.add_argument("--tokens", action="store_true", help="also print the token table")
     cli.add_argument(
         "--no-optimize", action="store_true",
@@ -190,6 +195,12 @@ def main():
         reporter.print_all()
         return 1
     print("Semantic analysis completed (0 errors).")
+
+    if args.classes:
+        print(f"\nClass table: {file_path}")
+        print(LINE)
+        print(format_class_report(build_class_table(ast)))
+        print(LINE)
 
     print(f"\nSyntax-directed translation: {file_path}")
     print(LINE)
