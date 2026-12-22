@@ -4,9 +4,11 @@ from typing import Iterable, List, Union
 
 from src.codegen.machine_code import AssemblyInstruction, CodeGenerator
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp, TACOperand
+from src.codegen.control_flow import ControlFlowMixin
+from src.codegen.memory_ops import MemoryOpsMixin
+from src.codegen.stack_frame import StackFrameMixin
 
-
-class TACCodeGenerator(CodeGenerator):
+class TACCodeGenerator(ControlFlowMixin,MemoryOpsMixin,StackFrameMixin,CodeGenerator):
     """Translate supported TAC operations into register-based assembly."""
 
     _BINARY_MNEMONICS = {
@@ -63,8 +65,13 @@ class TACCodeGenerator(CodeGenerator):
         """Append assembly for one arithmetic, comparison, or assignment TAC."""
         if not isinstance(instruction, TACInstruction):
             raise TypeError("Expected a TACInstruction")
+        if self.generate_control_flow(instruction):
+            return
+        if self.generate_memory_instruction(instruction):
+            return
 
         if instruction.op == TACOp.ASSIGN:
+            
             destination = self._memory_operand(instruction.result, "result")
             source = self._read_operand(instruction.arg1, "arg1")
             registers: List[str] = []
