@@ -1,0 +1,398 @@
+﻿
+Lexical analysis completed.
+
+Syntax analysis, top-down (recursive descent): samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+Program
+  declarations:
+    ClassDecl
+      name: IDENTIFIER('Animal')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('legs')
+          initializer:
+            LiteralExpr
+              value: 4
+              token: INT_LIT('4')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('sound')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    LiteralExpr
+                      value: 1
+                      token: INT_LIT('1')
+                  token: RETURN('return')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('describe')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    VariableExpr
+                      name: 'legs'
+                      token: IDENTIFIER('legs')
+                  token: RETURN('return')
+    ClassDecl
+      name: IDENTIFIER('Dog')
+      parent: IDENTIFIER('Animal')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('tricks')
+          initializer:
+            LiteralExpr
+              value: 3
+              token: INT_LIT('3')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('sound')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    LiteralExpr
+                      value: 2
+                      token: INT_LIT('2')
+                  token: RETURN('return')
+    ClassDecl
+      name: IDENTIFIER('Bird')
+      parent: IDENTIFIER('Animal')
+      members:
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('sound')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    LiteralExpr
+                      value: 3
+                      token: INT_LIT('3')
+                  token: RETURN('return')
+    FuncDecl
+      return_type: VOID('void')
+      name: IDENTIFIER('main')
+      params: []
+      body:
+        Block
+          statements:
+            VarDecl
+              var_type: IDENTIFIER('Animal')
+              name: IDENTIFIER('pet')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Animal')
+                  arguments: []
+            VarDecl
+              var_type: IDENTIFIER('Dog')
+              name: IDENTIFIER('rex')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Dog')
+                  arguments: []
+            VarDecl
+              var_type: IDENTIFIER('Bird')
+              name: IDENTIFIER('tweety')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('Bird')
+                  arguments: []
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('p')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'pet'
+                          token: IDENTIFIER('pet')
+                      member: IDENTIFIER('sound')
+                  arguments: []
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('d')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'rex'
+                          token: IDENTIFIER('rex')
+                      member: IDENTIFIER('sound')
+                  arguments: []
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('e')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'rex'
+                          token: IDENTIFIER('rex')
+                      member: IDENTIFIER('describe')
+                  arguments: []
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('t')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'tweety'
+                          token: IDENTIFIER('tweety')
+                      member: IDENTIFIER('sound')
+                  arguments: []
+                  token: LPAREN('(')
+-----------------------------------------------------------------
+Syntax analysis completed.
+
+Semantic analysis: samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+Semantic analysis completed (0 errors).
+
+Class table: samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+Class hierarchy:
+  Animal
+    Dog
+    Bird
+
+Class Animal   (object size: 4 bytes)
+  fields:
+    legs           offset 0
+  methods:
+    describe       -> Animal.describe
+    sound          -> Animal.sound
+
+Class Dog extends Animal   (object size: 8 bytes)
+  fields:
+    legs           offset 0     inherited from Animal
+    tricks         offset 4
+  methods:
+    describe       -> Animal.describe           inherited
+    sound          -> Dog.sound                 overrides Animal.sound
+
+Class Bird extends Animal   (object size: 4 bytes)
+  fields:
+    legs           offset 0     inherited from Animal
+  methods:
+    describe       -> Animal.describe           inherited
+    sound          -> Bird.sound                overrides Animal.sound
+-----------------------------------------------------------------
+
+Syntax-directed translation: samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+class Animal:
+declare int legs
+legs = 4
+func sound:
+begin_function sound()
+return 1
+end_function sound
+func describe:
+begin_function describe()
+return legs
+end_function describe
+end_class Animal
+class Dog extends Animal:
+declare int tricks
+tricks = 3
+func sound:
+begin_function sound()
+return 2
+end_function sound
+end_class Dog
+class Bird extends Animal:
+func sound:
+begin_function sound()
+return 3
+end_function sound
+end_class Bird
+func main:
+begin_function main()
+declare Animal pet
+t1 = new Animal
+pet = t1
+declare Dog rex
+t2 = new Dog
+rex = t2
+declare Bird tweety
+t3 = new Bird
+tweety = t3
+declare int p
+t4 = call pet.sound, 0
+p = t4
+declare int d
+t5 = call rex.sound, 0
+d = t5
+declare int e
+t6 = call rex.describe, 0
+e = t6
+declare int t
+t7 = call tweety.sound, 0
+t = t7
+end_function main
+Syntax-directed translation completed.
+
+Three-Address Code (Unoptimized TAC): samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+ 1: class_begin Animal
+ 2: legs = 4
+ 3: func_begin Animal.sound
+ 4: return 1
+ 5: func_end Animal.sound
+ 6: func_begin Animal.describe
+ 7: return legs
+ 8: func_end Animal.describe
+ 9: class_end Animal
+10: class_begin Dog
+11: tricks = 3
+12: func_begin Dog.sound
+13: return 2
+14: func_end Dog.sound
+15: class_end Dog
+16: class_begin Bird
+17: func_begin Bird.sound
+18: return 3
+19: func_end Bird.sound
+20: class_end Bird
+21: func_begin main
+22: t0 = new Animal, 4
+23: pet = t0
+24: t1 = new Dog, 8
+25: rex = t1
+26: t2 = new Bird, 4
+27: tweety = t2
+28: param pet
+29: t3 = call Animal.sound, 1
+30: p = t3
+31: param rex
+32: t4 = call Dog.sound, 1
+33: d = t4
+34: param rex
+35: t5 = call Animal.describe, 1
+36: e = t5
+37: param tweety
+38: t6 = call Bird.sound, 1
+39: t = t6
+40: func_end main
+Unoptimized TAC generation completed.
+
+TAC Optimization Passes: samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+round 1  constant_folding               40 -> 40   no change
+round 1  dead_code_elimination          40 -> 34   changed
+round 1  loop_invariant_code_motion     34 -> 34   no change
+round 2  constant_folding               34 -> 34   no change
+round 2  dead_code_elimination          34 -> 34   no change
+round 2  loop_invariant_code_motion     34 -> 34   no change
+Completed in 2 iteration(s).
+
+Three-Address Code (Optimized TAC): samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+ 1: class_begin Animal
+ 2: func_begin Animal.sound
+ 3: return 1
+ 4: func_end Animal.sound
+ 5: func_begin Animal.describe
+ 6: return legs
+ 7: func_end Animal.describe
+ 8: class_end Animal
+ 9: class_begin Dog
+10: func_begin Dog.sound
+11: return 2
+12: func_end Dog.sound
+13: class_end Dog
+14: class_begin Bird
+15: func_begin Bird.sound
+16: return 3
+17: func_end Bird.sound
+18: class_end Bird
+19: func_begin main
+20: t0 = new Animal, 4
+21: pet = t0
+22: t1 = new Dog, 8
+23: rex = t1
+24: t2 = new Bird, 4
+25: tweety = t2
+26: param pet
+27: t3 = call Animal.sound, 1
+28: param rex
+29: t4 = call Dog.sound, 1
+30: param rex
+31: t5 = call Animal.describe, 1
+32: param tweety
+33: t6 = call Bird.sound, 1
+34: func_end main
+Optimized TAC generation completed.
+
+Optimization Comparison Report: samples\valid\week09_inheritance_override.zara
+-----------------------------------------------------------------
+Instructions : 40 -> 34 (delta: -6, 15.0% reduction)
+Iterations   : 2
+
+BEFORE (Unoptimized)             | AFTER (Optimized)
+---------------------------------+-------------------------------
+ 1: class_begin Animal           |  1: class_begin Animal
+ 2: legs = 4                     |  2: func_begin Animal.sound
+ 3: func_begin Animal.sound      |  3: return 1
+ 4: return 1                     |  4: func_end Animal.sound
+ 5: func_end Animal.sound        |  5: func_begin Animal.describe
+ 6: func_begin Animal.describe   |  6: return legs
+ 7: return legs                  |  7: func_end Animal.describe
+ 8: func_end Animal.describe     |  8: class_end Animal
+ 9: class_end Animal             |  9: class_begin Dog
+10: class_begin Dog              | 10: func_begin Dog.sound
+11: tricks = 3                   | 11: return 2
+12: func_begin Dog.sound         | 12: func_end Dog.sound
+13: return 2                     | 13: class_end Dog
+14: func_end Dog.sound           | 14: class_begin Bird
+15: class_end Dog                | 15: func_begin Bird.sound
+16: class_begin Bird             | 16: return 3
+17: func_begin Bird.sound        | 17: func_end Bird.sound
+18: return 3                     | 18: class_end Bird
+19: func_end Bird.sound          | 19: func_begin main
+20: class_end Bird               | 20: t0 = new Animal, 4
+21: func_begin main              | 21: pet = t0
+22: t0 = new Animal, 4           | 22: t1 = new Dog, 8
+23: pet = t0                     | 23: rex = t1
+24: t1 = new Dog, 8              | 24: t2 = new Bird, 4
+25: rex = t1                     | 25: tweety = t2
+26: t2 = new Bird, 4             | 26: param pet
+27: tweety = t2                  | 27: t3 = call Animal.sound, 1
+28: param pet                    | 28: param rex
+29: t3 = call Animal.sound, 1    | 29: t4 = call Dog.sound, 1
+30: p = t3                       | 30: param rex
+31: param rex                    | 31: t5 = call Animal.describe, 1
+32: t4 = call Dog.sound, 1       | 32: param tweety
+33: d = t4                       | 33: t6 = call Bird.sound, 1
+34: param rex                    | 34: func_end main
+35: t5 = call Animal.describe, 1 | 
+36: e = t5                       | 
+37: param tweety                 | 
+38: t6 = call Bird.sound, 1      | 
+39: t = t6                       | 
+40: func_end main                | 
