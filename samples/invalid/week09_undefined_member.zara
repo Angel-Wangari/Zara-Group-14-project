@@ -1,0 +1,13 @@
+class Counter {
+    int count = 0;
+
+    func int next() {
+        return count;
+    }
+}
+
+func void main() {
+    Counter c = new Counter();
+    int a = c.total;
+    int b = c.reset();
+}

@@ -1,0 +1,32 @@
+class Vehicle {
+    int speed = 60;
+    int wheels = 4;
+
+    func int travelTime(int distance) {
+        return distance - speed;
+    }
+}
+
+class Car extends Vehicle {
+    int doors = 4;
+
+    func int seats() {
+        return doors * 2;
+    }
+}
+
+class SportsCar extends Car {
+    int turboBoost = 2;
+
+    func int fastTravel(int distance) {
+        return distance - turboBoost;
+    }
+}
+
+func void main() {
+    SportsCar racer = new SportsCar();
+    int a = racer.travelTime(240);
+    int b = racer.fastTravel(240);
+    int c = racer.doors;
+    racer.turboBoost = 5;
+}

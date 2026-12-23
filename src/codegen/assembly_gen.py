@@ -405,3 +405,23 @@ class MIPSAssemblyGenerator:
         elif op == TACOp.OR:
             self._emit_inst("or $t2, $t0, $t1")
         self._store_operand(instr.result, "$t2")
+# Compatibility exports from origin/main
+from src.codegen.machine_code import (
+    AssemblyInstruction,
+    CodeGenerator,
+    LabelGenerator,
+    RegisterAllocator,
+    RegisterPool,
+)
+from src.codegen.tac_codegen import TACCodeGenerator
+
+__all__ = [
+    "AssemblyInstruction",
+    "CodeGenerator",
+    "LabelGenerator",
+    "MIPSAssemblyGenerator",
+    "RegisterAllocator",
+    "RegisterPool",
+    "TACCodeGenerator",
+    "sanitize_label",
+]

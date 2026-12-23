@@ -1,0 +1,50 @@
+﻿
+Lexical analysis completed.
+
+Syntax analysis, top-down (recursive descent): samples\invalid\week09_cyclic_inheritance.zara
+-----------------------------------------------------------------
+Program
+  declarations:
+    ClassDecl
+      name: IDENTIFIER('A')
+      parent: IDENTIFIER('B')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('x')
+          initializer:
+            LiteralExpr
+              value: 1
+              token: INT_LIT('1')
+    ClassDecl
+      name: IDENTIFIER('B')
+      parent: IDENTIFIER('A')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('y')
+          initializer:
+            LiteralExpr
+              value: 2
+              token: INT_LIT('2')
+    FuncDecl
+      return_type: VOID('void')
+      name: IDENTIFIER('main')
+      params: []
+      body:
+        Block
+          statements:
+            VarDecl
+              var_type: IDENTIFIER('A')
+              name: IDENTIFIER('item')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('A')
+                  arguments: []
+-----------------------------------------------------------------
+Syntax analysis completed.
+
+Semantic analysis: samples\invalid\week09_cyclic_inheritance.zara
+-----------------------------------------------------------------
+Semantic errors:
+semantic error [SemanticError] at line 1: Cyclic inheritance involving 'A'

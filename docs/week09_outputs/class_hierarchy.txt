@@ -1,0 +1,409 @@
+﻿
+Lexical analysis completed.
+
+Syntax analysis, top-down (recursive descent): samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+Program
+  declarations:
+    ClassDecl
+      name: IDENTIFIER('Vehicle')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('speed')
+          initializer:
+            LiteralExpr
+              value: 60
+              token: INT_LIT('60')
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('wheels')
+          initializer:
+            LiteralExpr
+              value: 4
+              token: INT_LIT('4')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('travelTime')
+          params:
+            Param
+              param_type: INT('int')
+              name: IDENTIFIER('distance')
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    BinaryExpr
+                      left:
+                        VariableExpr
+                          name: 'distance'
+                          token: IDENTIFIER('distance')
+                      operator: MINUS('-')
+                      right:
+                        VariableExpr
+                          name: 'speed'
+                          token: IDENTIFIER('speed')
+                  token: RETURN('return')
+    ClassDecl
+      name: IDENTIFIER('Car')
+      parent: IDENTIFIER('Vehicle')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('doors')
+          initializer:
+            LiteralExpr
+              value: 4
+              token: INT_LIT('4')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('seats')
+          params: []
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    BinaryExpr
+                      left:
+                        VariableExpr
+                          name: 'doors'
+                          token: IDENTIFIER('doors')
+                      operator: STAR('*')
+                      right:
+                        LiteralExpr
+                          value: 2
+                          token: INT_LIT('2')
+                  token: RETURN('return')
+    ClassDecl
+      name: IDENTIFIER('SportsCar')
+      parent: IDENTIFIER('Car')
+      members:
+        VarDecl
+          var_type: INT('int')
+          name: IDENTIFIER('turboBoost')
+          initializer:
+            LiteralExpr
+              value: 2
+              token: INT_LIT('2')
+        FuncDecl
+          return_type: INT('int')
+          name: IDENTIFIER('fastTravel')
+          params:
+            Param
+              param_type: INT('int')
+              name: IDENTIFIER('distance')
+          body:
+            Block
+              statements:
+                ReturnStmt
+                  value:
+                    BinaryExpr
+                      left:
+                        VariableExpr
+                          name: 'distance'
+                          token: IDENTIFIER('distance')
+                      operator: MINUS('-')
+                      right:
+                        VariableExpr
+                          name: 'turboBoost'
+                          token: IDENTIFIER('turboBoost')
+                  token: RETURN('return')
+    FuncDecl
+      return_type: VOID('void')
+      name: IDENTIFIER('main')
+      params: []
+      body:
+        Block
+          statements:
+            VarDecl
+              var_type: IDENTIFIER('SportsCar')
+              name: IDENTIFIER('racer')
+              initializer:
+                NewExpr
+                  class_name: IDENTIFIER('SportsCar')
+                  arguments: []
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('a')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'racer'
+                          token: IDENTIFIER('racer')
+                      member: IDENTIFIER('travelTime')
+                  arguments:
+                    LiteralExpr
+                      value: 240
+                      token: INT_LIT('240')
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('b')
+              initializer:
+                CallExpr
+                  callee:
+                    MemberExpr
+                      obj:
+                        VariableExpr
+                          name: 'racer'
+                          token: IDENTIFIER('racer')
+                      member: IDENTIFIER('fastTravel')
+                  arguments:
+                    LiteralExpr
+                      value: 240
+                      token: INT_LIT('240')
+                  token: LPAREN('(')
+            VarDecl
+              var_type: INT('int')
+              name: IDENTIFIER('c')
+              initializer:
+                MemberExpr
+                  obj:
+                    VariableExpr
+                      name: 'racer'
+                      token: IDENTIFIER('racer')
+                  member: IDENTIFIER('doors')
+            AssignStmt
+              target:
+                MemberExpr
+                  obj:
+                    VariableExpr
+                      name: 'racer'
+                      token: IDENTIFIER('racer')
+                  member: IDENTIFIER('turboBoost')
+              value:
+                LiteralExpr
+                  value: 5
+                  token: INT_LIT('5')
+              token: ASSIGN('=')
+-----------------------------------------------------------------
+Syntax analysis completed.
+
+Semantic analysis: samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+Semantic analysis completed (0 errors).
+
+Class table: samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+Class hierarchy:
+  Vehicle
+    Car
+      SportsCar
+
+Class Vehicle   (object size: 8 bytes)
+  fields:
+    speed          offset 0
+    wheels         offset 4
+  methods:
+    travelTime     -> Vehicle.travelTime
+
+Class Car extends Vehicle   (object size: 12 bytes)
+  fields:
+    speed          offset 0     inherited from Vehicle
+    wheels         offset 4     inherited from Vehicle
+    doors          offset 8
+  methods:
+    seats          -> Car.seats
+    travelTime     -> Vehicle.travelTime        inherited
+
+Class SportsCar extends Car   (object size: 16 bytes)
+  fields:
+    speed          offset 0     inherited from Vehicle
+    wheels         offset 4     inherited from Vehicle
+    doors          offset 8     inherited from Car
+    turboBoost     offset 12
+  methods:
+    fastTravel     -> SportsCar.fastTravel
+    seats          -> Car.seats                 inherited
+    travelTime     -> Vehicle.travelTime        inherited
+-----------------------------------------------------------------
+
+Syntax-directed translation: samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+class Vehicle:
+declare int speed
+speed = 60
+declare int wheels
+wheels = 4
+func travelTime:
+begin_function travelTime(distance)
+t1 = distance - speed
+return t1
+end_function travelTime
+end_class Vehicle
+class Car extends Vehicle:
+declare int doors
+doors = 4
+func seats:
+begin_function seats()
+t2 = doors * 2
+return t2
+end_function seats
+end_class Car
+class SportsCar extends Car:
+declare int turboBoost
+turboBoost = 2
+func fastTravel:
+begin_function fastTravel(distance)
+t3 = distance - turboBoost
+return t3
+end_function fastTravel
+end_class SportsCar
+func main:
+begin_function main()
+declare SportsCar racer
+t4 = new SportsCar
+racer = t4
+declare int a
+param 240
+t5 = call racer.travelTime, 1
+a = t5
+declare int b
+param 240
+t6 = call racer.fastTravel, 1
+b = t6
+declare int c
+c = racer.doors
+racer.turboBoost = 5
+end_function main
+Syntax-directed translation completed.
+
+Three-Address Code (Unoptimized TAC): samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+ 1: class_begin Vehicle
+ 2: speed = 60
+ 3: wheels = 4
+ 4: func_begin Vehicle.travelTime
+ 5: param_decl int distance
+ 6: t0 = distance - speed
+ 7: return t0
+ 8: func_end Vehicle.travelTime
+ 9: class_end Vehicle
+10: class_begin Car
+11: doors = 4
+12: func_begin Car.seats
+13: t1 = doors * 2
+14: return t1
+15: func_end Car.seats
+16: class_end Car
+17: class_begin SportsCar
+18: turboBoost = 2
+19: func_begin SportsCar.fastTravel
+20: param_decl int distance
+21: t2 = distance - turboBoost
+22: return t2
+23: func_end SportsCar.fastTravel
+24: class_end SportsCar
+25: func_begin main
+26: t3 = new SportsCar, 16
+27: racer = t3
+28: param racer
+29: param 240
+30: t4 = call Vehicle.travelTime, 2
+31: a = t4
+32: param racer
+33: param 240
+34: t5 = call SportsCar.fastTravel, 2
+35: b = t5
+36: t6 = *(racer + 8)
+37: c = t6
+38: *(racer + 12) = 5
+39: func_end main
+Unoptimized TAC generation completed.
+
+TAC Optimization Passes: samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+round 1  constant_folding               39 -> 39   no change
+round 1  dead_code_elimination          39 -> 31   changed
+round 1  loop_invariant_code_motion     31 -> 31   no change
+round 2  constant_folding               31 -> 31   no change
+round 2  dead_code_elimination          31 -> 31   no change
+round 2  loop_invariant_code_motion     31 -> 31   no change
+Completed in 2 iteration(s).
+
+Three-Address Code (Optimized TAC): samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+ 1: class_begin Vehicle
+ 2: func_begin Vehicle.travelTime
+ 3: param_decl int distance
+ 4: t0 = distance - speed
+ 5: return t0
+ 6: func_end Vehicle.travelTime
+ 7: class_end Vehicle
+ 8: class_begin Car
+ 9: func_begin Car.seats
+10: t1 = doors * 2
+11: return t1
+12: func_end Car.seats
+13: class_end Car
+14: class_begin SportsCar
+15: func_begin SportsCar.fastTravel
+16: param_decl int distance
+17: t2 = distance - turboBoost
+18: return t2
+19: func_end SportsCar.fastTravel
+20: class_end SportsCar
+21: func_begin main
+22: t3 = new SportsCar, 16
+23: racer = t3
+24: param racer
+25: param 240
+26: t4 = call Vehicle.travelTime, 2
+27: param racer
+28: param 240
+29: t5 = call SportsCar.fastTravel, 2
+30: *(racer + 12) = 5
+31: func_end main
+Optimized TAC generation completed.
+
+Optimization Comparison Report: samples\valid\week09_class_hierarchy.zara
+-----------------------------------------------------------------
+Instructions : 39 -> 31 (delta: -8, 20.5% reduction)
+Iterations   : 2
+
+BEFORE (Unoptimized)                  | AFTER (Optimized)
+--------------------------------------+-------------------------------
+ 1: class_begin Vehicle               |  1: class_begin Vehicle
+ 2: speed = 60                        |  2: func_begin Vehicle.travelTime
+ 3: wheels = 4                        |  3: param_decl int distance
+ 4: func_begin Vehicle.travelTime     |  4: t0 = distance - speed
+ 5: param_decl int distance           |  5: return t0
+ 6: t0 = distance - speed             |  6: func_end Vehicle.travelTime
+ 7: return t0                         |  7: class_end Vehicle
+ 8: func_end Vehicle.travelTime       |  8: class_begin Car
+ 9: class_end Vehicle                 |  9: func_begin Car.seats
+10: class_begin Car                   | 10: t1 = doors * 2
+11: doors = 4                         | 11: return t1
+12: func_begin Car.seats              | 12: func_end Car.seats
+13: t1 = doors * 2                    | 13: class_end Car
+14: return t1                         | 14: class_begin SportsCar
+15: func_end Car.seats                | 15: func_begin SportsCar.fastTravel
+16: class_end Car                     | 16: param_decl int distance
+17: class_begin SportsCar             | 17: t2 = distance - turboBoost
+18: turboBoost = 2                    | 18: return t2
+19: func_begin SportsCar.fastTravel   | 19: func_end SportsCar.fastTravel
+20: param_decl int distance           | 20: class_end SportsCar
+21: t2 = distance - turboBoost        | 21: func_begin main
+22: return t2                         | 22: t3 = new SportsCar, 16
+23: func_end SportsCar.fastTravel     | 23: racer = t3
+24: class_end SportsCar               | 24: param racer
+25: func_begin main                   | 25: param 240
+26: t3 = new SportsCar, 16            | 26: t4 = call Vehicle.travelTime, 2
+27: racer = t3                        | 27: param racer
+28: param racer                       | 28: param 240
+29: param 240                         | 29: t5 = call SportsCar.fastTravel, 2
+30: t4 = call Vehicle.travelTime, 2   | 30: *(racer + 12) = 5
+31: a = t4                            | 31: func_end main
+32: param racer                       | 
+33: param 240                         | 
+34: t5 = call SportsCar.fastTravel, 2 | 
+35: b = t5                            | 
+36: t6 = *(racer + 8)                 | 
+37: c = t6                            | 
+38: *(racer + 12) = 5                 | 
+39: func_end main                     | 
