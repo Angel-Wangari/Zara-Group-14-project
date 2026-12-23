@@ -4,11 +4,18 @@ from typing import Iterable, List, Union
 
 from src.codegen.machine_code import AssemblyInstruction, CodeGenerator
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp, TACOperand
+from src.codegen.calling_convention import CallingConventionMixin
 from src.codegen.control_flow import ControlFlowMixin
 from src.codegen.memory_ops import MemoryOpsMixin
 from src.codegen.stack_frame import StackFrameMixin
 
-class TACCodeGenerator(ControlFlowMixin,MemoryOpsMixin,StackFrameMixin,CodeGenerator):
+class TACCodeGenerator(
+    CallingConventionMixin,
+    ControlFlowMixin,
+    MemoryOpsMixin,
+    StackFrameMixin,
+    CodeGenerator,
+):
     """Translate supported TAC operations into register-based assembly."""
 
     _BINARY_MNEMONICS = {
@@ -57,6 +64,9 @@ class TACCodeGenerator(ControlFlowMixin,MemoryOpsMixin,StackFrameMixin,CodeGener
                 self.emit_line(f"{name}: .word {value}")
             self.emit_directive(".text")
 
+        if any(instr.op == TACOp.FUNC_BEGIN for instr in runtime_instructions):
+            self.prepare_stack_frames(runtime_instructions)
+
         for instruction in runtime_instructions:
             self.generate_instruction(instruction)
         return self.get_instructions()
@@ -65,6 +75,8 @@ class TACCodeGenerator(ControlFlowMixin,MemoryOpsMixin,StackFrameMixin,CodeGener
         """Append assembly for one arithmetic, comparison, or assignment TAC."""
         if not isinstance(instruction, TACInstruction):
             raise TypeError("Expected a TACInstruction")
+        if self.generate_call_instruction(instruction):
+            return
         if self.generate_control_flow(instruction):
             return
         if self.generate_memory_instruction(instruction):
