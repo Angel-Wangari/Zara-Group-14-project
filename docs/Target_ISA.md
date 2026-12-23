@@ -93,6 +93,7 @@ Control-flow `ifTrue` and `ifFalse` test that word as a boolean.
 | `beqz` | `beqz $s, label` | Branch if `$s == 0`. |
 | `bnez` | `bnez $s, label` | Branch if `$s != 0`. |
 | `jal` | `jal label` | Save `$ra` and jump to `label`. |
+| `jalr` | `jalr $s` | Save the return address in `$ra` and jump to the address in `$s`. Used for virtual method calls. |
 | `jr` | `jr $s` | Jump to the address in `$s`. |
 | `nop` | `nop` | No operation. |
 | `syscall` | `syscall` | Invoke the runtime service selected by `$v0`. |
@@ -110,6 +111,9 @@ The assembler accepts the following section directives:
 | `.text` | `.text` | Begin the code section. |
 | `.word` | `name: .word value, ...` | Emit one or more 32-bit data words. |
 | `.asciiz` | `name: .asciiz "text"` | Emit a UTF-8 string followed by a zero byte. |
+| `.space` | `name: .space bytes` | Reserve zero-filled bytes (used for the heap). |
+
+`.word` operands may also be data or code labels, such as `class_Dog: .word class_Animal, 8, Dog__sound`.
 
 Example:
 
@@ -246,3 +250,91 @@ sw $t1, 0($t0)
 Array and object base addresses are values in registers. Element offsets are
 calculated by the code generator in bytes and then used by `lw` or `sw`.
 Generated memory accesses must be aligned to 4-byte boundaries.
+
+## 7. Object model and heap
+
+### Object layout
+
+Every slot is 4 bytes. An object is a heap block with a one-word header:
+
+```text
+block + 0 : class descriptor pointer   (object header)
+block + 4 : field 0                    <- an object reference points here
+block + 8 : field 1
+...
+```
+
+An object reference points at the first field, so field offsets are
+0, 4, 8, ... and the descriptor is read with `-4(obj)`.
+Inherited fields come first and keep the parent's offsets. A subclass object can
+therefore be used wherever its parent class is expected.
+
+### Class descriptor (vtable)
+
+One descriptor per class is emitted in `.data`:
+
+```asm
+class_Animal: .word 0, 4, Animal__sound, Animal__describe
+class_Dog:    .word class_Animal, 8, Dog__sound, Animal__describe, Dog__score
+```
+
+| Offset | Content |
+| :--- | :--- |
+| `+0` | Parent descriptor address, or `0` |
+| `+4` | Instance size in bytes (fields only) |
+| `+8 + 4*k` | Address of the method in slot `k` |
+
+A subclass keeps the slot numbers of its parent. An overridden method replaces
+the entry in its slot, and an inherited method points at the parent's code.
+Constructors are not virtual.
+
+### Heap and allocation
+
+`heap_ptr` holds the next free address inside the zero-filled `heap_start` region:
+
+```asm
+heap_ptr:   .word heap_start
+heap_start: .space 65536
+```
+
+`t = new Dog` (field size 8) is translated to:
+
+```asm
+    lw $t0, heap_ptr            # block address
+    li $t1, 12                  # 8 bytes of fields + 4 byte header
+    add $t1, $t0, $t1
+    sw $t1, heap_ptr            # advance the heap pointer
+    la $t1, class_Dog
+    sw $t1, 0($t0)              # header = class descriptor
+    li $t1, 4
+    add $t0, $t0, $t1           # object reference -> first field
+    li $t1, 4
+    sw $t1, 0($t0)              # default value of inherited field legs
+    li $t1, 3
+    sw $t1, 4($t0)              # default value of tricks
+    sw $t0, <slot of t>
+```
+
+Field defaults are the class-level initializers (`int legs = 4;`). Fields
+without an initializer are set to `0`.
+
+### Field access
+
+`result = *(obj + offset)` becomes `lw $v, offset($obj)` and
+`*(obj + offset) = value` becomes `sw $v, offset($obj)`.
+Inside a method, a bare field name is the same access through the implicit
+`self` parameter, which is passed in `$a0` (declared parameters start at `$a1`).
+
+### Virtual method calls
+
+`obj.method(args)` passes `obj` in `$a0` and dispatches through the descriptor:
+
+```asm
+    lw $t0, -4($a0)             # receiver's class descriptor
+    lw $t0, 8($t0)              # method slot k at 8 + 4*k
+    jalr $t0
+```
+
+The class stored in the object, not the declared type of the variable,
+selects the method, so overrides are honoured. Plain functions and
+constructors are still called with `jal label`.
