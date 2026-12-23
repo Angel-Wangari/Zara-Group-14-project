@@ -1,0 +1,35 @@
+class Animal {
+    int legs = 4;
+
+    func int sound() {
+        return 1;
+    }
+
+    func int describe() {
+        return legs;
+    }
+}
+
+class Dog extends Animal {
+    int tricks = 3;
+
+    func int sound() {
+        return 2;
+    }
+
+    func int score() {
+        return tricks * 2;
+    }
+}
+
+func void main() {
+    Animal pet = new Animal();
+    Dog rex = new Dog();
+    rex.legs = 6;
+    int a = pet.sound();
+    int b = rex.sound();
+    int c = rex.describe();
+    int d = rex.score();
+    pet.legs = 5;
+    int e = pet.describe();
+}

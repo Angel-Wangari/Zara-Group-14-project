@@ -7,9 +7,11 @@ from src.ir.tac_generator import OperandKind, TACInstruction, TACOp, TACOperand
 from src.codegen.calling_convention import CallingConventionMixin
 from src.codegen.control_flow import ControlFlowMixin
 from src.codegen.memory_ops import MemoryOpsMixin
+from src.codegen.object_model import ObjectModelMixin
 from src.codegen.stack_frame import StackFrameMixin
 
 class TACCodeGenerator(
+    ObjectModelMixin,
     CallingConventionMixin,
     ControlFlowMixin,
     MemoryOpsMixin,
@@ -32,7 +34,7 @@ class TACCodeGenerator(
     ) -> List[Union[AssemblyInstruction, str]]:
         """Generate assembly for a sequence of supported TAC instructions."""
         self.reset()
-        tac_instructions = list(instructions)
+        tac_instructions = self.lower_object_tac(list(instructions))
         global_data: dict[str, int] = {}
         runtime_instructions: List[TACInstruction] = []
         in_global_scope = True
@@ -58,10 +60,13 @@ class TACCodeGenerator(
 
             runtime_instructions.append(instruction)
 
-        if global_data:
+        object_data = self.object_data_lines()
+        if global_data or object_data:
             self.emit_directive(".data")
             for name, value in global_data.items():
                 self.emit_line(f"{name}: .word {value}")
+            for line in object_data:
+                self.emit_line(line)
             self.emit_directive(".text")
 
         if any(instr.op == TACOp.FUNC_BEGIN for instr in runtime_instructions):
@@ -81,17 +86,20 @@ class TACCodeGenerator(
             return
         if self.generate_memory_instruction(instruction):
             return
+        if self.generate_object_instruction(instruction):
+            return
 
         if instruction.op == TACOp.ASSIGN:
-            
-            destination = self._memory_operand(instruction.result, "result")
+            destination = self._resolve_address(
+                self._memory_operand(instruction.result, "result")
+            )
             source = self._read_operand(instruction.arg1, "arg1")
             registers: List[str] = []
             try:
                 value_register = self.allocate_register()
                 registers.append(value_register)
                 self._load(source, value_register)
-                self.emit("sw", value_register, destination, comment=instruction.comment)
+                self._store(value_register, destination, instruction.comment)
             finally:
                 for register in registers:
                     self.release_register(register)
@@ -103,7 +111,9 @@ class TACCodeGenerator(
                 f"TAC operation {instruction.op!s} is not supported by TACCodeGenerator"
             )
 
-        destination = self._memory_operand(instruction.result, "result")
+        destination = self._resolve_address(
+            self._memory_operand(instruction.result, "result")
+        )
         left = self._read_operand(instruction.arg1, "arg1")
         right = self._read_operand(instruction.arg2, "arg2")
         registers: List[str] = []
@@ -124,7 +134,7 @@ class TACCodeGenerator(
                 right_register,
                 comment=instruction.comment,
             )
-            self.emit("sw", result_register, destination)
+            self._store(result_register, destination)
         finally:
             for register in registers:
                 self.release_register(register)
@@ -154,6 +164,26 @@ class TACCodeGenerator(
     def _load(self, source: tuple[str, object], register: str) -> None:
         kind, value = source
         if kind == "memory":
-            self.emit("lw", register, value)
+            address = self._resolve_address(value)
+            if address.startswith("$a"):
+                self.emit("move", register, address)
+            else:
+                self.emit("lw", register, address)
         else:
             self.emit("li", register, value)
+
+    def _resolve_address(self, name: str) -> str:
+        """Frame slot ('8($fp)' or '$a0') inside a function, else the label."""
+        frame = getattr(self, "stack_frame", None)
+        if frame is not None:
+            try:
+                return frame.address_of(name)
+            except KeyError:
+                pass
+        return name
+
+    def _store(self, register: str, address: str, comment: str | None = None) -> None:
+        if address.startswith("$a"):
+            self.emit("move", address, register, comment=comment)
+        else:
+            self.emit("sw", register, address, comment=comment)

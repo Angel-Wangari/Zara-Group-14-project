@@ -79,6 +79,11 @@ class CallingConventionMixin:
             else:
                 self.emit("sw", source_reg, addr)
 
+    def _emit_call_jump(self, callee_raw: str, callee_label: str, comment=None) -> None:
+        """Transfer control to the callee (ObjectModelMixin overrides this
+        to dispatch methods through the receiver's vtable)."""
+        self.emit("jal", callee_label, comment=comment)
+
     def generate_call_instruction(self, instruction: TACInstruction) -> bool:
         """Generate assembly for function/method calling convention TAC ops."""
         handlers = {
@@ -194,7 +199,7 @@ class CallingConventionMixin:
         for idx in range(min(4, len(args))):
             self._load_call_operand(args[idx], ARG_REGS[idx])
 
-        self.emit("jal", callee_label, comment=instruction.comment)
+            self._emit_call_jump(callee_raw, callee_label, instruction.comment)
 
         # Clean up outgoing stack arguments
         if extra_bytes > 0:
