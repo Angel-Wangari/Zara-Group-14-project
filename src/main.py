@@ -1,19 +1,13 @@
-import argparse
+
 import sys
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parent
-ROOT_DIR = SRC_DIR.parent
-for path in (str(ROOT_DIR), str(SRC_DIR)):
-    if path not in sys.path:
-        sys.path.insert(0, path)
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
-# Import everything through the same root (src on sys.path) so the lexer
-# and both parsers share one TokenType enum
-from lexer.lexer import Lexer, LexicalError
-from errors.error_reporter import ErrorReporter
-from parser.ast_printer import print_ast
-from parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
+from src.lexer.lexer import Lexer, LexicalError
+from src.errors.error_reporter import ErrorReporter
 from parser.recursive_descent import Parser
 from parser.trace import TracingLRParser
 from src.semantic.errors import SemanticError
@@ -137,44 +131,68 @@ def print_tokens(tokens, file_path):
 
 
 def main():
-    args = build_arg_parser().parse_args()
-    file_path = Path(args.source_file)
+    if len(sys.argv) < 2:
+        print("Usage: python -m src.main <source_file>")
+        return
+
+    file_path = Path(sys.argv[1])
 
     if not file_path.exists():
         print(f"Error: File '{file_path}' not found.")
-        return 1
-    if args.trace and args.parser != "bottomup":
-        print("Note: --trace only applies to --parser bottomup; ignoring it.")
+        return
 
     try:
         source = file_path.read_text(encoding="utf-8")
     except OSError as error:
         print(f"Error reading file: {error}")
-        return 1
+        return
 
     reporter = ErrorReporter()
     lexer = Lexer(source, reporter)
+
+    print(f"\nLexical analysis: {file_path}")
+    print("-" * 65)
+    print(f"{'TOKEN TYPE':<20} {'LEXEME':<20} {'LINE':<8} {'COLUMN'}")
+    print("-" * 65)
+
     tokens = []
     try:
         tokens = lexer.tokenize()
+
+        for token in tokens:
+            if token.type.name == "EOF":
+                continue
+
+            print(
+                f"{token.type.name:<20} "
+                f"{token.lexeme!r:<20} "
+                f"{token.line:<8} "
+                f"{token.column}"
+            )
+
     except LexicalError as error:
         reporter.lexical(str(error), lexer.line, lexer.column)
 
-    if args.tokens:
-        print_tokens(tokens, file_path)
+    print("-" * 65)
 
     if reporter.has_errors():
         print("\nLexical errors:")
         reporter.print_all()
-        return 1
+        
+        return
+
     print("\nLexical analysis completed.")
 
-    name = "bottom-up (SLR)" if args.parser == "bottomup" else "top-down (recursive descent)"
-    print(f"\nSyntax analysis, {name}: {file_path}")
-    print(LINE)
+    # Feed lexer output directly into the parser
+    print(f"\nSyntax analysis (AST): {file_path}")
+    print("-" * 65)
+    parser = Parser(tokens)
+    ast = parser.parse()
 
-    if args.parser == "bottomup":
-        ast, errors = parse_bottom_up(tokens, trace=args.trace)
+    if parser.errors:
+        print("Syntax erroors:")
+        for err in parser.errors:
+            print(f"  {err}")
     else:
         ast, errors = parse_top_down(tokens)
 
@@ -245,4 +263,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
