@@ -1,8 +1,9 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import(
+from src.lexer.tokens import Token, TokenType
+from src.errors.compiler_error import CompilerError, ErrorPhase
+from src.parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
     Block,
@@ -47,11 +48,25 @@ class LRItem:
     dot: int
 
 
-class BottomUpParseError(Exception):
+class BottomUpParseError(CompilerError):
+    """Syntax error raised by the bottom-up LR parser."""
+
     def __init__(self, message: str, token: Optional[Token] = None):
         self.token = token
-        loc = f" at line {token.line}, col {token.column}" if token else ""
-        super().__init__(f"{message}{loc}")
+        line = token.line if token is not None else 0
+        column = token.column if token is not None else None
+        super().__init__(
+            phase=ErrorPhase.SYNTAX,
+            message=message,
+            line=line,
+            column=column,
+        )
+
+    def __str__(self) -> str:
+        location = f"line {self.line}"
+        if self.column is not None:
+            location += f", column {self.column}"
+        return f"syntax error [{type(self).__name__}] at {location}: {self.message}"
 
 
 def _passthrough(values: List[Any]) -> Any:
@@ -543,16 +558,42 @@ def generate_slr_tables(
 class LRParser:
     """Bottom-up LR parser driven by ACTION and GOTO tables."""
 
+    SYNC_TOKENS = {
+        TokenType.SEMICOLON,
+        TokenType.RBRACE,
+        TokenType.EOF,
+        TokenType.INT,
+        TokenType.INTEGER,
+        TokenType.FLOAT,
+        TokenType.STRING,
+        TokenType.ARRAY,
+        TokenType.STACK,
+        TokenType.IF,
+        TokenType.FOR,
+        TokenType.DO,
+        TokenType.RETURN,
+        TokenType.FUNC,
+        TokenType.CLASS,
+    }
+
     def __init__(
         self,
         productions: List[Production],
         action_table: Dict[Tuple[int, str], Tuple[str, Any]],
         goto_table: Dict[Tuple[int, str], int],
+        reporter=None,
     ):
         self.productions = productions
         self.action_table = action_table
         self.goto_table = goto_table
+        self.reporter = reporter
         self.errors: List[BottomUpParseError] = []
+
+    def _record_error(self, error: BottomUpParseError) -> None:
+        """Record a syntax error locally and in the shared ErrorReporter."""
+        self.errors.append(error)
+        if self.reporter is not None:
+            self.reporter.add_error(error)
 
     @staticmethod
     def _token_symbol(token: Token) -> str:
@@ -568,30 +609,48 @@ class LRParser:
         value_stack: List[Any],
     ) -> int:
         """Panic-mode error recovery: skip to a synchronizing token and unwind stacks."""
-        sync_tokens = {TokenType.SEMICOLON, TokenType.RBRACE, TokenType.EOF}
-
         # Advance past the offending token if it's not EOF
         if idx < len(tokens) and tokens[idx].type != TokenType.EOF:
             idx += 1
 
-        # Skip until a synchronizing token
-        while idx < len(tokens) and tokens[idx].type not in sync_tokens:
+        while idx < len(tokens):
+            # Skip until a synchronizing token (`;`, `}`, statement keyword, or EOF)
+            while idx < len(tokens) and tokens[idx].type not in self.SYNC_TOKENS:
+                idx += 1
+
+            if idx >= len(tokens):
+                return idx
+
+            # Consume trailing semicolon so parsing resumes at the next statement
+            if tokens[idx].type == TokenType.SEMICOLON:
+                idx += 1
+                if idx >= len(tokens):
+                    return idx
+
+            if tokens[idx].type == TokenType.EOF:
+                return idx
+
+            next_symbol = self._token_symbol(tokens[idx])
+
+            # Try unwinding a copy first so we only discard states if a valid
+            # recovery point exists for next_symbol.
+            saved_states = list(state_stack)
+            saved_values = list(value_stack)
+            while (
+                len(saved_states) > 1
+                and (saved_states[-1], next_symbol) not in self.action_table
+            ):
+                saved_states.pop()
+                if saved_values:
+                    saved_values.pop()
+
+            if (saved_states[-1], next_symbol) in self.action_table:
+                state_stack[:] = saved_states
+                value_stack[:] = saved_values
+                return idx
+
+            # No state accepts this sync token; skip it and keep searching.
             idx += 1
-
-        # Consume trailing semicolon so parsing resumes at the next statement
-        if idx < len(tokens) and tokens[idx].type == TokenType.SEMICOLON:
-            idx += 1
-
-        if idx >= len(tokens):
-            return idx
-
-        next_symbol = self._token_symbol(tokens[idx])
-
-        # Unwind state_stack (and value_stack) until a valid action exists for next_symbol
-        while len(state_stack) > 1 and (state_stack[-1], next_symbol) not in self.action_table:
-            state_stack.pop()
-            if value_stack:
-                value_stack.pop()
 
         return idx
 
@@ -602,6 +661,13 @@ class LRParser:
 
     def parse(self, tokens: List[Token], recover: bool = False) -> Any:
         self.errors = []
+        if not tokens:
+            if recover:
+                return None
+            err = BottomUpParseError("Unexpected end of token stream")
+            self._record_error(err)
+            raise err
+
         state_stack: List[int] = [0]
         value_stack: List[Any] = []
         idx = 0
@@ -617,12 +683,15 @@ class LRParser:
                     f"Unexpected token {token.type.name} ({token.lexeme!r}) in state {state}",
                     token,
                 )
-                self.errors.append(err)
+                self._record_error(err)
                 if not recover:
                     raise err
                 if token.type == TokenType.EOF:
                     break
+                prev_idx = idx
                 idx = self._recover_from_error(tokens, idx, state_stack, value_stack)
+                if idx == prev_idx:
+                    idx += 1
                 continue
 
             kind, payload = action
@@ -638,26 +707,55 @@ class LRParser:
                 if pop_count:
                     del state_stack[-pop_count:]
                     del value_stack[-pop_count:]
+                if not state_stack:
+                    state_stack.append(0)
 
                 try:
                     ast_val = prod.builder(popped_values)
                 except BottomUpParseError as err:
-                    self.errors.append(err)
+                    self._record_error(err)
                     if not recover:
                         raise
                     ast_val = None
-                goto_state = self.goto_table[(state_stack[-1], prod.lhs)]
+                except (AttributeError, IndexError, TypeError, ValueError) as exc:
+                    err = BottomUpParseError(
+                        f"Malformed syntax while reducing {prod.lhs}: {exc}", token
+                    )
+                    self._record_error(err)
+                    if not recover:
+                        raise err
+                    ast_val = None
+
+                goto_state = self.goto_table.get((state_stack[-1], prod.lhs))
+                if goto_state is None:
+                    err = BottomUpParseError(
+                        f"Unable to recover after reducing {prod.lhs} at token {token.type.name} ({token.lexeme!r})",
+                        token,
+                    )
+                    self._record_error(err)
+                    if not recover:
+                        raise err
+                    if token.type == TokenType.EOF:
+                        break
+                    prev_idx = idx
+                    idx = self._recover_from_error(tokens, idx, state_stack, value_stack)
+                    if idx == prev_idx:
+                        idx += 1
+                    continue
+
                 state_stack.append(goto_state)
                 value_stack.append(ast_val)
             elif kind == "accept":
                 return value_stack[-1] if value_stack else None
             else:
                 err = BottomUpParseError(f"Unknown parser action {kind!r}", token)
-                self.errors.append(err)
+                self._record_error(err)
                 if not recover:
                     raise err
                 idx += 1
 
         if recover:
             return value_stack[-1] if value_stack else None
-        raise BottomUpParseError("Unexpected end of token stream")
+        err = BottomUpParseError("Unexpected end of token stream")
+        self._record_error(err)
+        raise err

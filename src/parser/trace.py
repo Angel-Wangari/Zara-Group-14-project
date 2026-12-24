@@ -10,8 +10,8 @@ LOOKAHEAD_SHOWN = 4
 class TracingLRParser(LRParser):
     """LRParser that records the stack, remaining input and action at every step."""
 
-    def __init__(self, productions, action_table, goto_table):
-        super().__init__(productions, action_table, goto_table)
+    def __init__(self, productions, action_table, goto_table, reporter=None):
+        super().__init__(productions, action_table, goto_table, reporter=reporter)
         self.rows: List[tuple] = []
 
     def _log(self, step, states, symbols, tokens, idx, action):
@@ -25,6 +25,13 @@ class TracingLRParser(LRParser):
     def parse(self, tokens, recover=False):
         self.errors = []
         self.rows = []
+        if not tokens:
+            if recover:
+                return None
+            err = BottomUpParseError("Unexpected end of token stream")
+            self._record_error(err)
+            raise err
+
         states, values, symbols = [0], [], []
         idx, step = 0, 1
 
@@ -39,8 +46,19 @@ class TracingLRParser(LRParser):
                     f"Unexpected token {token.type.name} ({token.lexeme!r}) in state {states[-1]}",
                     token,
                 )
-                self.errors.append(err)
-                raise err
+                self._record_error(err)
+                if not recover:
+                    raise err
+                if token.type.name == "EOF":
+                    break
+                prev_idx = idx
+                idx = self._recover_from_error(tokens, idx, states, values)
+                symbols = symbols[:len(values)]
+                if idx == prev_idx:
+                    idx += 1
+                self._log(step, states, symbols, tokens, idx, "recover")
+                step += 1
+                continue
 
             kind, payload = action
             if kind == "shift":
@@ -59,8 +77,42 @@ class TracingLRParser(LRParser):
                     del states[-count:]
                     del values[-count:]
                     del symbols[-count:]
-                node = prod.builder(popped)
-                states.append(self.goto_table[(states[-1], prod.lhs)])
+                if not states:
+                    states.append(0)
+                try:
+                    node = prod.builder(popped)
+                except BottomUpParseError as err:
+                    self._record_error(err)
+                    if not recover:
+                        raise
+                    node = None
+                except (AttributeError, IndexError, TypeError, ValueError) as exc:
+                    err = BottomUpParseError(
+                        f"Malformed syntax while reducing {prod.lhs}: {exc}", token
+                    )
+                    self._record_error(err)
+                    if not recover:
+                        raise err
+                    node = None
+                goto_state = self.goto_table.get((states[-1], prod.lhs))
+                if goto_state is None:
+                    err = BottomUpParseError(
+                        f"Unable to recover after reducing {prod.lhs} at token {token.type.name} ({token.lexeme!r})",
+                        token,
+                    )
+                    self._record_error(err)
+                    if not recover:
+                        raise err
+                    if token.type.name == "EOF":
+                        break
+                    prev_idx = idx
+                    idx = self._recover_from_error(tokens, idx, states, values)
+                    symbols = symbols[:len(values)]
+                    if idx == prev_idx:
+                        idx += 1
+                    step += 1
+                    continue
+                states.append(goto_state)
                 values.append(node)
                 symbols.append(prod.lhs)
             elif kind == "accept":
@@ -68,7 +120,11 @@ class TracingLRParser(LRParser):
                 return values[-1] if values else None
             step += 1
 
-        raise BottomUpParseError("Unexpected end of token stream")
+        if recover:
+            return values[-1] if values else None
+        err = BottomUpParseError("Unexpected end of token stream")
+        self._record_error(err)
+        raise err
 
     def format_trace(self) -> str:
         header = ("STEP", "STACK", "INPUT", "ACTION")

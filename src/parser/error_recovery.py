@@ -77,6 +77,35 @@ class PanicModeRecovery:
 
         return position
 
+    def recover_header(self, tokens, position: int) -> int:
+        """Recover from a malformed control-flow header (`if`, `for`, `do-while`).
+
+        Stops at `{` so the body block can still be parsed, or at `;`, `}`,
+        `EOF`, or the start of the next statement.
+        """
+        while position < len(tokens):
+            token = tokens[position]
+
+            if token.type in (
+                TokenType.EOF,
+                TokenType.RBRACE,
+                TokenType.LBRACE,
+            ):
+                return position
+
+            if token.type == TokenType.RPAREN:
+                return position + 1
+
+            if token.type == TokenType.SEMICOLON:
+                return position + 1
+
+            if token.type in self.STATEMENT_STARTS:
+                return position
+
+            position += 1
+
+        return position
+
     def skip_invalid_token(self, tokens, position: int) -> int:
         """Skip one token to guarantee forward progress."""
 
