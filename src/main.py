@@ -25,27 +25,25 @@ from src.translation.trace import TracingSDTTranslator
 LINE = "-" * 65
 
 
-def parse_top_down(tokens):
-    parser = Parser(tokens)
+def parse_top_down(tokens, reporter=None):
+    parser = Parser(tokens, reporter=reporter)
     ast = parser.parse()
     return ast, list(parser.errors)
 
 
-def parse_bottom_up(tokens, trace=False):
+def parse_bottom_up(tokens, trace=False, reporter=None):
     from src.parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
 
     productions, action_table, goto_table, _ = generate_slr_tables(build_zara_rules())
     if trace:
-        parser = TracingLRParser(productions, action_table, goto_table)
-        try:
-            ast = parser.parse(tokens)
-            errors = []
-        except Exception as error:
-            ast, errors = None, [error]
+        parser = TracingLRParser(productions, action_table, goto_table, reporter=reporter)
+        ast, errors = parser.parse_with_recovery(tokens)
         print(parser.format_trace())
         print(LINE)
         return ast, errors
-    return LRParser(productions, action_table, goto_table).parse_with_recovery(tokens)
+    return LRParser(
+        productions, action_table, goto_table, reporter=reporter
+    ).parse_with_recovery(tokens)
 
 
 def run_semantic_analysis(ast, reporter):
@@ -200,14 +198,21 @@ def main(argv=None):
     print(f"\nSyntax analysis (AST): {file_path}")
     print(LINE)
     if args.parser == "bottomup":
-        ast, errors = parse_bottom_up(tokens, trace=args.trace)
+        ast, errors = parse_bottom_up(tokens, trace=args.trace, reporter=reporter)
     else:
-        ast, errors = parse_top_down(tokens)
+        ast, errors = parse_top_down(tokens, reporter=reporter)
 
-    if errors:
+    if errors or reporter.has_errors():
         print("Syntax errors:")
-        for error in errors:
-            print(f"  {error}")
+        if reporter.has_errors():
+            reporter.print_all()
+        else:
+            for error in errors:
+                print(f"  {error}")
+        return 1
+
+    if ast is None:
+        print("Syntax analysis did not produce an AST.")
         return 1
 
     print_ast(ast)

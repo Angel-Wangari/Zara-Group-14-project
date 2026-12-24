@@ -1,9 +1,9 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.bottom_up import BottomUpParseError, LRParser, build_zara_rules, generate_slr_tables
-from parser.recursive_descent import Parser
-from parser.trace import TracingLRParser
+from src.lexer.lexer import Lexer
+from src.parser.bottom_up import BottomUpParseError, LRParser, build_zara_rules, generate_slr_tables
+from src.parser.recursive_descent import Parser
+from src.parser.trace import TracingLRParser
 
 PRODUCTIONS, ACTIONS, GOTOS, _ = generate_slr_tables(build_zara_rules())
 

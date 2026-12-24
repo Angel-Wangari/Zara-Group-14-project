@@ -1,6 +1,10 @@
 from typing import List, Optional, Union
 
 from src.lexer.tokens import Token, TokenType
+try:
+    from src.errors.compiler_error import CompilerError, ErrorPhase
+except ImportError:
+    from errors.compiler_error import CompilerError, ErrorPhase
 from src.parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
@@ -12,11 +16,25 @@ from src.parser.ast_nodes import (
 )
 
 
-class ParseError(Exception):
+class ParseError(CompilerError):
+    """Syntax error raised by the top-down recursive descent parser."""
+
     def __init__(self, message: str, token: Optional[Token] = None):
         self.token = token
-        loc = f" at line {token.line}, col {token.column}" if token else ""
-        super().__init__(f"{message}{loc}")
+        line = token.line if token is not None else 0
+        column = token.column if token is not None else None
+        super().__init__(
+            phase=ErrorPhase.SYNTAX,
+            message=message,
+            line=line,
+            column=column,
+        )
+
+    def __str__(self) -> str:
+        location = f"line {self.line}"
+        if self.column is not None:
+            location += f", column {self.column}"
+        return f"syntax error [{type(self).__name__}] at {location}: {self.message}"
 
 
 Expr = Node

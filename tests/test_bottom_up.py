@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import (
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
     IndexExpr,
@@ -12,7 +12,7 @@ from parser.ast_nodes import (
     VarDecl,
     VariableExpr,
 )
-from parser.bottom_up import (
+from src.parser.bottom_up import (
     BottomUpParseError,
     LRParser,
     build_zara_rules,

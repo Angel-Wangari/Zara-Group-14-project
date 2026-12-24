@@ -48,13 +48,22 @@ class Parser(ExprAssignParser):
     expression levels (parse_expression ... parse_unary) from ExprAssignParser.
     """
 
-    def __init__(self, tokens: List[Token]):
+    def __init__(self, tokens: List[Token], reporter=None):
         super().__init__(tokens)
+        self.reporter = reporter
         self.errors: List[ParseError] = []
         self.recovery = PanicModeRecovery()
 
+    def _record_error(self, error: ParseError) -> None:
+        """Record a syntax error locally and in the shared ErrorReporter."""
+        self.errors.append(error)
+        if self.reporter is not None:
+            self.reporter.add_error(error)
+
     # ---------- Token helpers ----------
     def is_at_end(self) -> bool:
+        if not self.tokens or self.pos >= len(self.tokens):
+            return True
         return self.current().type == TokenType.EOF
 
     def check(self, *types: TokenType) -> bool:
@@ -73,11 +82,13 @@ class Parser(ExprAssignParser):
     # ---------- Entry point ----------
     def parse(self) -> Program:
         program = Program()
+        if not self.tokens:
+            return program
         while not self.is_at_end():
             try:
                 program.declarations.append(self.parse_declaration())
             except ParseError as error:
-                self.errors.append(error)
+                self._record_error(error)
                 self.synchronize()
         return program
     def synchronize(self) -> None:
@@ -144,12 +155,19 @@ class Parser(ExprAssignParser):
 
         members: List[Node] = []
         while not self.check(TokenType.RBRACE) and not self.is_at_end():
-            if self.check(TokenType.FUNC):
-                members.append(self.parse_function())
-            elif self.is_var_decl_start():
-                members.append(self.parse_var_decl())
-            else:
-                raise ParseError("Expected field or method in class body", self.current())
+            previous_position = self.pos
+            try:
+                if self.check(TokenType.FUNC):
+                    members.append(self.parse_function())
+                elif self.is_var_decl_start():
+                    members.append(self.parse_var_decl())
+                else:
+                    raise ParseError("Expected field or method in class body", self.current())
+            except ParseError as error:
+                self._record_error(error)
+                self.pos = self.recovery.recover_statement(self.tokens, self.pos)
+                if self.pos == previous_position and not self.check(TokenType.RBRACE) and not self.is_at_end():
+                    self.advance()
 
         self.expect(TokenType.RBRACE, "Expected '}' after class body")
         return ClassDecl(name, parent, members)
@@ -164,12 +182,19 @@ class Parser(ExprAssignParser):
         fields: List[VarDecl] = []
         methods: List[FuncDecl] = []
         while not self.check(TokenType.RBRACE) and not self.is_at_end():
-            if self.check(TokenType.FUNC):
-                methods.append(self.parse_function())
-            elif self.is_var_decl_start():
-                fields.append(self.parse_var_decl())
-            else:
-                raise ParseError("Expected field or method in class body", self.current())
+            previous_position = self.pos
+            try:
+                if self.check(TokenType.FUNC):
+                    methods.append(self.parse_function())
+                elif self.is_var_decl_start():
+                    fields.append(self.parse_var_decl())
+                else:
+                    raise ParseError("Expected field or method in class body", self.current())
+            except ParseError as error:
+                self._record_error(error)
+                self.pos = self.recovery.recover_statement(self.tokens, self.pos)
+                if self.pos == previous_position and not self.check(TokenType.RBRACE) and not self.is_at_end():
+                    self.advance()
 
         self.expect(TokenType.RBRACE, "Expected '}' after class body")
         return ClassNode(name, parent, fields, methods)
@@ -183,11 +208,31 @@ class Parser(ExprAssignParser):
     def parse_function(self) -> Node:
         return parse_function(self)
 
+    def _recover_control_header(self, error: ParseError) -> None:
+        """Record a malformed header error and sync to `{`, `;`, `}`, or next statement."""
+        self._record_error(error)
+        previous_position = self.pos
+        self.pos = self.recovery.recover_header(self.tokens, self.pos)
+        if (
+            self.pos == previous_position
+            and not self.check(TokenType.LBRACE, TokenType.RBRACE)
+            and not self.is_at_end()
+        ):
+            self.advance()
+
     def parse_if_statement(self) -> Node:
         token = self.expect(TokenType.IF, "Expected 'if'")
-        self.expect(TokenType.LPAREN, "Expected '(' after 'if'")
-        condition = self.parse_expression()
-        self.expect(TokenType.RPAREN, "Expected ')' after if condition")
+        condition = None
+        try:
+            self.expect(TokenType.LPAREN, "Expected '(' after 'if'")
+            condition = self.parse_expression()
+            self.expect(TokenType.RPAREN, "Expected ')' after if condition")
+        except ParseError as error:
+            self._recover_control_header(error)
+
+        if not self.check(TokenType.LBRACE):
+            raise ParseError("Expected '{' before if body", self.current())
+
         then_block = self.parse_block()
 
         else_block = None
@@ -203,25 +248,32 @@ class Parser(ExprAssignParser):
 
     def parse_for_loop(self) -> Node:
         token = self.expect(TokenType.FOR, "Expected 'for'")
-        self.expect(TokenType.LPAREN, "Expected '(' after 'for'")
-
         init = None
-        if not self.check(TokenType.SEMICOLON):
-            if self.is_var_decl_start():
-                init = self.parse_var_decl(consume_semicolon=False)
-            else:
-                init = self.parse_assign_or_expr(consume_semicolon=False)
-        self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop initialization")
-
         condition = None
-        if not self.check(TokenType.SEMICOLON):
-            condition = self.parse_expression()
-        self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop condition")
-
         update = None
-        if not self.check(TokenType.RPAREN):
-            update = self.parse_assign_or_expr(consume_semicolon=False)
-        self.expect(TokenType.RPAREN, "Expected ')' after for-loop update")
+
+        try:
+            self.expect(TokenType.LPAREN, "Expected '(' after 'for'")
+
+            if not self.check(TokenType.SEMICOLON):
+                if self.is_var_decl_start():
+                    init = self.parse_var_decl(consume_semicolon=False)
+                else:
+                    init = self.parse_assign_or_expr(consume_semicolon=False)
+            self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop initialization")
+
+            if not self.check(TokenType.SEMICOLON):
+                condition = self.parse_expression()
+            self.expect(TokenType.SEMICOLON, "Expected ';' after for-loop condition")
+
+            if not self.check(TokenType.RPAREN):
+                update = self.parse_assign_or_expr(consume_semicolon=False)
+            self.expect(TokenType.RPAREN, "Expected ')' after for-loop update")
+        except ParseError as error:
+            self._recover_control_header(error)
+
+        if not self.check(TokenType.LBRACE):
+            raise ParseError("Expected '{' before for-loop body", self.current())
 
         body = self.parse_block()
         return ForStmt(
@@ -235,11 +287,23 @@ class Parser(ExprAssignParser):
     def parse_do_while_loop(self) -> Node:
         token = self.expect(TokenType.DO, "Expected 'do'")
         body = self.parse_block()
-        self.expect(TokenType.WHILE, "Expected 'while' after do block")
-        self.expect(TokenType.LPAREN, "Expected '(' after 'while'")
-        condition = self.parse_expression()
-        self.expect(TokenType.RPAREN, "Expected ')' after do-while condition")
-        self.expect(TokenType.SEMICOLON, "Expected ';' after do-while statement")
+        condition = None
+        try:
+            self.expect(TokenType.WHILE, "Expected 'while' after do block")
+            self.expect(TokenType.LPAREN, "Expected '(' after 'while'")
+            condition = self.parse_expression()
+            self.expect(TokenType.RPAREN, "Expected ')' after do-while condition")
+            self.expect(TokenType.SEMICOLON, "Expected ';' after do-while statement")
+        except ParseError as error:
+            self._record_error(error)
+            previous_position = self.pos
+            self.pos = self.recovery.recover_statement(self.tokens, self.pos)
+            if (
+                self.pos == previous_position
+                and not self.check(TokenType.RBRACE)
+                and not self.is_at_end()
+            ):
+                self.advance()
 
         return DoWhileStmt(
             body=body,
@@ -259,7 +323,7 @@ class Parser(ExprAssignParser):
                 statements.append(self.parse_statement())
 
             except ParseError as error:
-                self.errors.append(error)
+                self._record_error(error)
 
                 self.pos = self.recovery.recover_statement(
                     self.tokens,
