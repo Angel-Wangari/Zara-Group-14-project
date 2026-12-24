@@ -64,3 +64,18 @@ Zara-Compiler-2026-GroupX/
 │   └── invalid/               # lexical, syntax and semantic error programs
 └── .gitignore
 ```
+
+## Run the compiler
+
+Run the full Lexer → Parser → Semantic Analysis → SDT/TAC → Optimizer → Codegen
+pipeline with:
+
+```bash
+python src/main.py samples/valid/week08_optimizations.zara --tokens --print-assembly
+```
+
+The AST, unoptimized TAC, optimized TAC, and compilation error summary are
+printed by default. `--tokens` prints the token table, `--print-assembly`
+(alias: `--assembly`) prints the complete generated assembly, and
+`--output-asm PATH` selects the assembly file. Use `--no-optimize` or
+`--no-codegen` to skip those later pipeline stages.
