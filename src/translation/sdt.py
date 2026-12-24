@@ -7,8 +7,8 @@ parent. Generated instructions use a simple three-address-code notation.
 
 from typing import Any, Optional
 
-from lexer.tokens import TokenType
-from parser.ast_nodes import (
+from src.lexer.tokens import TokenType
+from src.parser.ast_nodes import (
     AssignStmt, BinaryExpr, Block, CallExpr, ClassDecl, DoWhileStmt,
     ExprStmt, ForStmt, FuncDecl, IfStmt, IndexExpr, LiteralExpr,
     MemberExpr, NewExpr, Node, Program, ReturnStmt, UnaryExpr,

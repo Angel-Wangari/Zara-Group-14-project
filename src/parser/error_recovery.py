@@ -1,5 +1,5 @@
 
-from lexer.tokens import TokenType
+from src.lexer.tokens import TokenType
 
 
 class PanicModeRecovery:

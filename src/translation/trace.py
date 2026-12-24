@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from parser.ast_nodes import FuncDecl, Node
+from src.parser.ast_nodes import FuncDecl, Node
 from src.translation.attributes import SynthesizedAttributes
 from src.translation.sdt import SDTTranslator
 

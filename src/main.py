@@ -1,26 +1,26 @@
-
+import argparse
 import sys
 from pathlib import Path
 
-SRC_DIR = Path(__file__).resolve().parent
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
 
-from src.lexer.lexer import Lexer, LexicalError
+from src.codegen.tac_codegen import TACCodeGenerator
+from src.codegen.verifier import format_instruction_trace, verify_assembly
 from src.errors.error_reporter import ErrorReporter
-from parser.recursive_descent import Parser
-from parser.trace import TracingLRParser
-from src.semantic.errors import SemanticError
-from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
-from src.translation.sdt import SDTTranslator
-from src.translation.trace import TracingSDTTranslator
-from src.ir.zara_tac_generator import ZaraTACGenerator
-from src.oop.class_report import build_class_table, format_class_report
 from src.ir.tac_printer import format_tac, print_tac
+from src.ir.zara_tac_generator import ZaraTACGenerator
+from src.lexer.lexer import Lexer, LexicalError
+from src.oop.class_report import build_class_table, format_class_report
 from src.optimizer.constant_folding import ConstantFoldingPass
 from src.optimizer.dead_code import DeadCodeEliminationPass
 from src.optimizer.loop_invariant import LoopInvariantCodeMotionPass
 from src.optimizer.pass_manager import OptimizationResult, OptimizerError, PassManager
+from src.parser.ast_printer import print_ast
+from src.parser.recursive_descent import Parser
+from src.parser.trace import TracingLRParser
+from src.semantic.errors import SemanticError
+from src.semantic.extended_analyzer import ExtendedSemanticAnalyzer
+from src.translation.sdt import SDTTranslator
+from src.translation.trace import TracingSDTTranslator
 
 LINE = "-" * 65
 
@@ -32,6 +32,8 @@ def parse_top_down(tokens):
 
 
 def parse_bottom_up(tokens, trace=False):
+    from src.parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
+
     productions, action_table, goto_table, _ = generate_slr_tables(build_zara_rules())
     if trace:
         parser = TracingLRParser(productions, action_table, goto_table)
@@ -92,8 +94,28 @@ def format_optimization_report(before_instructions, opt_result: OptimizationResu
     return "\n".join(rows)
 
 
+def build_asm_summary(source: str, tac_instructions, asm_lines) -> str:
+    """Format a compact summary pairing Zara source lines and target assembly."""
+    src_lines = [line.strip() for line in source.splitlines() if line.strip()][:12]
+    tac_lines = format_tac(tac_instructions).splitlines()[:12]
+    asm_preview = [str(line) for line in asm_lines if str(line).strip()][:16]
+
+    rows = ["Zara Source (preview):"]
+    for line in src_lines:
+        rows.append(f"  {line}")
+    rows.append("\nFinal TAC (preview):")
+    for line in tac_lines:
+        rows.append(f"  {line}")
+    rows.append("\nTarget Assembly (preview):")
+    for line in asm_preview:
+        rows.append(f"  {line}")
+    if len(asm_lines) > len(asm_preview):
+        rows.append(f"  ... ({len(asm_lines) - len(asm_preview)} more line(s))")
+    return "\n".join(rows)
+
+
 def build_arg_parser():
-    cli = argparse.ArgumentParser(description="Zara compiler front end")
+    cli = argparse.ArgumentParser(description="Zara compiler pipeline")
     cli.add_argument("source_file", help="path to a .zara file")
     cli.add_argument(
         "--parser", choices=["topdown", "bottomup"], default="topdown",
@@ -116,6 +138,18 @@ def build_arg_parser():
         "--no-optimize", action="store_true",
         help="skip TAC optimization passes",
     )
+    cli.add_argument(
+        "--output-asm", type=Path, default=None,
+        help="custom path for generated .asm output (default: <source>.asm)",
+    )
+    cli.add_argument(
+        "--no-codegen", action="store_true",
+        help="stop after TAC optimization without emitting .asm",
+    )
+    cli.add_argument(
+        "--asm-trace", action="store_true",
+        help="print a numbered trace of emitted target instructions",
+    )
     return cli
 
 
@@ -130,69 +164,43 @@ def print_tokens(tokens, file_path):
     print(LINE)
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python -m src.main <source_file>")
-        return
-
-    file_path = Path(sys.argv[1])
+def main(argv=None):
+    args = build_arg_parser().parse_args(argv)
+    file_path = Path(args.source_file)
 
     if not file_path.exists():
         print(f"Error: File '{file_path}' not found.")
-        return
+        return 1
 
     try:
         source = file_path.read_text(encoding="utf-8")
     except OSError as error:
         print(f"Error reading file: {error}")
-        return
+        return 1
 
     reporter = ErrorReporter()
     lexer = Lexer(source, reporter)
 
-    print(f"\nLexical analysis: {file_path}")
-    print("-" * 65)
-    print(f"{'TOKEN TYPE':<20} {'LEXEME':<20} {'LINE':<8} {'COLUMN'}")
-    print("-" * 65)
-
-    tokens = []
     try:
         tokens = lexer.tokenize()
-
-        for token in tokens:
-            if token.type.name == "EOF":
-                continue
-
-            print(
-                f"{token.type.name:<20} "
-                f"{token.lexeme!r:<20} "
-                f"{token.line:<8} "
-                f"{token.column}"
-            )
-
     except LexicalError as error:
         reporter.lexical(str(error), lexer.line, lexer.column)
+        tokens = []
 
-    print("-" * 65)
+    if args.tokens:
+        print_tokens(tokens, file_path)
 
     if reporter.has_errors():
         print("\nLexical errors:")
         reporter.print_all()
-        
-        return
+        return 1
 
     print("\nLexical analysis completed.")
 
-    # Feed lexer output directly into the parser
     print(f"\nSyntax analysis (AST): {file_path}")
-    print("-" * 65)
-    parser = Parser(tokens)
-    ast = parser.parse()
-
-    if parser.errors:
-        print("Syntax erroors:")
-        for err in parser.errors:
-            print(f"  {err}")
+    print(LINE)
+    if args.parser == "bottomup":
+        ast, errors = parse_bottom_up(tokens, trace=args.trace)
     else:
         ast, errors = parse_top_down(tokens)
 
@@ -214,10 +222,11 @@ def main():
         return 1
     print("Semantic analysis completed (0 errors).")
 
+    class_table = build_class_table(ast)
     if args.classes:
         print(f"\nClass table: {file_path}")
         print(LINE)
-        print(format_class_report(build_class_table(ast)))
+        print(format_class_report(class_table))
         print(LINE)
 
     print(f"\nSyntax-directed translation: {file_path}")
@@ -240,6 +249,7 @@ def main():
     print_tac(tac_instructions)
     print("Unoptimized TAC generation completed.")
 
+    final_tac = tac_instructions
     if not args.no_optimize:
         print(f"\nTAC Optimization Passes: {file_path}")
         print(LINE)
@@ -259,8 +269,33 @@ def main():
         print(f"\nOptimization Comparison Report: {file_path}")
         print(LINE)
         print(format_optimization_report(tac_instructions, opt_result))
+        final_tac = opt_result.instructions
+
+    if not args.no_codegen:
+        print(f"\nTarget Assembly Code Generation: {file_path}")
+        print(LINE)
+        codegen = TACCodeGenerator(class_table=class_table)
+        asm_items = codegen.generate(final_tac)
+        asm_text = "\n".join(str(item) for item in asm_items) + "\n"
+
+        asm_path = args.output_asm if args.output_asm else file_path.with_suffix(".asm")
+        asm_path.parent.mkdir(parents=True, exist_ok=True)
+        asm_path.write_text(asm_text, encoding="utf-8")
+
+        print(build_asm_summary(source, final_tac, asm_items))
+        print(f"\nSaved assembly to: {asm_path}")
+
+        report = verify_assembly(asm_text)
+        print(f"\n{report.format_report()}")
+        if args.asm_trace:
+            print(f"\nInstruction Trace ({asm_path}):")
+            print(format_instruction_trace(asm_text))
+
+        if not report.ok:
+            return 1
+
     return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

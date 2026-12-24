@@ -10,7 +10,7 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any, List, Optional, Union
 
-from parser.ast_nodes import MemberExpr, Node, VariableExpr
+from src.parser.ast_nodes import MemberExpr, Node, VariableExpr
 
 
 class TACOp(str, Enum):

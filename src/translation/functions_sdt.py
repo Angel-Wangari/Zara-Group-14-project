@@ -7,7 +7,7 @@ distinguish parameters from local and global variables.
 
 from typing import Dict, List, Optional
 
-from parser.ast_nodes import (
+from src.parser.ast_nodes import (
     Block,
     CallExpr,
     ClassDecl,

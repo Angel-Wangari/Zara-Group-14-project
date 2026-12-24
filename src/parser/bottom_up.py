@@ -2,8 +2,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import (
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
     Block,
@@ -82,10 +82,13 @@ def _build_binary(values: List[Any]) -> BinaryExpr:
 
 
 def _is_assignable_target(node: Node) -> bool:
-    if isinstance(node, VariableExpr):
+    name = type(node).__name__
+    if name == "VariableExpr":
         return True
-    if isinstance(node, (IndexExpr, MemberExpr)):
-        base = node.target if isinstance(node, IndexExpr) else node.obj
+    if name == "Token" and getattr(getattr(node, "type", None), "name", None) == "IDENTIFIER":
+        return True
+    if name in ("IndexExpr", "MemberExpr"):
+        base = node.target if name == "IndexExpr" else node.obj
         return _is_assignable_target(base)
     return False
 
@@ -109,7 +112,7 @@ def _build_postfix(values: List[Any]) -> Node:
     base = values[0]
     operator_tok = values[1]
 
-    if operator_tok.type == TokenType.LBRACKET:
+    if operator_tok.type.name == "LBRACKET":
         _, bracket_tok, index_expr, _ = values
 
         return IndexExpr(
@@ -118,7 +121,7 @@ def _build_postfix(values: List[Any]) -> Node:
             token=bracket_tok,
         )
 
-    if operator_tok.type == TokenType.DOT:
+    if operator_tok.type.name == "DOT":
         _, _, member_tok = values
 
         return MemberExpr(
@@ -126,7 +129,7 @@ def _build_postfix(values: List[Any]) -> Node:
             member=member_tok,
         )
 
-    if operator_tok.type == TokenType.LPAREN:
+    if operator_tok.type.name == "LPAREN":
         _, lparen_tok, args, _ = values
 
         return CallExpr(

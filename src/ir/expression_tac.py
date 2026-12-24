@@ -1,6 +1,6 @@
 from typing import List, NamedTuple
 
-from parser.ast_nodes import Node
+from src.parser.ast_nodes import Node
 from src.ir.tac_generator import (
     _OP_STR_TO_TAC_OP,
     OperandKind,

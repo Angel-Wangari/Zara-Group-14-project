@@ -174,7 +174,7 @@ class TestTACCodeGenerator(unittest.TestCase):
         )
 
     def test_rejects_unsupported_tac_operations(self):
-        instruction = TACInstruction(TACOp.LABEL, self.operand(OperandKind.LABEL, "L0"))
+        instruction = TACInstruction("UNSUPPORTED_OP", self.operand(OperandKind.LABEL, "L0"))
 
         with self.assertRaises(NotImplementedError):
             TACCodeGenerator().generate([instruction])
@@ -313,6 +313,39 @@ class TestCallingConventionMixin(unittest.TestCase):
         self.assertIn("lw $ra, 0($fp)", asm)
         self.assertIn("sw $s3, 12($sp)", asm)
         self.assertIn("lw $s3, 12($sp)", asm)
+
+
+
+
+class TestWeek10EndToEndPipeline(unittest.TestCase):
+    SAMPLES = (
+        "week07_arithmetic",
+        "week07_loops",
+        "week07_functions",
+        "week10_objects_inheritance",
+    )
+
+    def test_all_week10_targets_compile_and_verify(self):
+        from pathlib import Path
+        import subprocess
+        import sys
+        from src.codegen.verifier import verify_assembly
+
+        for name in self.SAMPLES:
+            src_path = Path("samples/valid") / f"{name}.zara"
+            asm_path = Path("samples/valid") / f"{name}.asm"
+            result = subprocess.run(
+                [sys.executable, "-m", "src.main", str(src_path), "--asm-trace"],
+                capture_output=True,
+                text=True,
+                env={"PYTHONPATH": "src;."},
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, f"{name} failed:\n{result.stderr}\n{result.stdout}")
+            self.assertTrue(asm_path.exists(), f"Missing generated {asm_path}")
+            report = verify_assembly(asm_path.read_text(encoding="utf-8"))
+            self.assertTrue(report.ok, f"Undefined labels in {name}.asm: {report.undefined_labels}")
+            self.assertIn("PASS", report.format_report())
 
 
 if __name__ == "__main__":
