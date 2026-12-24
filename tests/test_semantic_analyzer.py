@@ -1,9 +1,9 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.ast_nodes import Node
-from parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.ast_nodes import Node
+from src.parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
+from src.parser.recursive_descent import Parser
 from src.semantic.type_checker import SemanticAnalyzer
 
 

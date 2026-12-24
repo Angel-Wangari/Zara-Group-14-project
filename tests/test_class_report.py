@@ -3,8 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.oop.class_report import (
     build_class_table,
     format_class,

@@ -4,17 +4,17 @@
 import unittest
 from pathlib import Path
 
-from ir.tac_generator import (
+from src.ir.tac_generator import (
     OperandKind, TACGenerator, TACInstruction, TACOp, TACOperand
 )
-from ir.tac_printer import format_tac
-from ir.zara_tac_generator import ZaraTACGenerator
-from lexer.lexer import Lexer
-from parser.ast_nodes import (
+from src.ir.tac_printer import format_tac
+from src.ir.zara_tac_generator import ZaraTACGenerator
+from src.lexer.lexer import Lexer
+from src.parser.ast_nodes import (
     AssignStmt, BinaryExpr, Block, CallExpr, FuncDecl, IfStmt,
     LiteralExpr, Program, ReturnStmt, UnaryExpr, VarDecl, VariableExpr
 )
-from parser.recursive_descent import Parser
+from src.parser.recursive_descent import Parser
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "samples" / "valid"
@@ -85,11 +85,28 @@ class TestTACGenerator(unittest.TestCase):
         fn = FuncDecl(
             name="check", return_type="int", params=[],
             body=Block(statements=[
-                VarDecl("int", "a", LiteralExpr(None, 1)),
+                VarDecl(
+                    var_type="int",
+                    name="a",
+                    initializer=LiteralExpr(value=1, token=None),
+                ),
                 IfStmt(
-                    condition=UnaryExpr("!", VariableExpr(None, "a")),
-                    then_block=Block([ReturnStmt(None, LiteralExpr(None, 0))]),
-                    else_block=Block([ReturnStmt(None, LiteralExpr(None, 1))]),
+                    condition=UnaryExpr(
+                        operator="!",
+                        operand=VariableExpr(name="a", token=None),
+                    ),
+                    then_block=Block([
+                        ReturnStmt(
+                            value=LiteralExpr(value=0, token=None),
+                            token=None,
+                        )
+                    ]),
+                    else_block=Block([
+                        ReturnStmt(
+                            value=LiteralExpr(value=1, token=None),
+                            token=None,
+                        )
+                    ]),
                 ),
             ]),
         )
@@ -103,12 +120,17 @@ class TestTACGenerator(unittest.TestCase):
     def test_call_expression_emits_params_then_call(self):
         call = CallExpr(
             token=None,
-            callee=VariableExpr(None, "add"),
-            arguments=[LiteralExpr(None, 1), LiteralExpr(None, 2)],
+            callee=VariableExpr(name="add", token=None),
+            arguments=[
+                LiteralExpr(value=1, token=None),
+                LiteralExpr(value=2, token=None),
+            ],
         )
         lines = [
             i.format()
-            for i in self.gen.generate(Program([ReturnStmt(None, call)]))
+            for i in self.gen.generate(
+                Program([ReturnStmt(value=call, token=None)])
+            )
         ]
         self.assertEqual(lines, [
             "param 1", "param 2", "t0 = call add, 2", "return t0"

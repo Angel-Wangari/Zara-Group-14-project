@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.translation.loops import LoopTranslator
 
 

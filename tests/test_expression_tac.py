@@ -1,9 +1,9 @@
 import unittest
 
-from lexer.lexer import Lexer
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import BinaryExpr, LiteralExpr
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import BinaryExpr, LiteralExpr
+from src.parser.recursive_descent import Parser
 from src.ir.expression_tac import ExpressionTACGenerator
 from src.ir.tac_generator import OperandKind, TACOp, TACOperand
 

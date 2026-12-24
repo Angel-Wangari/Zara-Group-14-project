@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import (
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import (
     AssignStmt,
     Block,
     CallExpr,

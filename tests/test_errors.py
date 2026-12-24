@@ -47,7 +47,7 @@ class TestLexerErrorDetection(unittest.TestCase):
         self.assertTrue(reporter.has_errors())
         self.assertEqual(reporter.error_count, 1)
         self.assertEqual(reporter.get_diagnostics()[0].phase, ErrorPhase.LEXICAL)
-        self.assertIn("Invalid character", reporter.format_all())
+        self.assertIn("Illegal character", reporter.format_all())
 
     def test_unterminated_comment_is_reported(self):
         reporter = ErrorReporter()

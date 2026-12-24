@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from errors.error_reporter import ErrorReporter
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.errors.error_reporter import ErrorReporter
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp
 from src.ir.zara_tac_generator import ZaraTACGenerator
 from src.main import format_optimization_report, optimize_tac

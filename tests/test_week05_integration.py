@@ -88,7 +88,7 @@ class TestWeek05SemanticIntegration(unittest.TestCase):
             ),
             (
                 "samples/invalid/week05_duplicate_declaration.zara",
-                "semantic error [RedeclarationError] at line 3: "
+                "semantic error [RedeclarationError] at line 3, column 9: "
                 "Redeclaration of symbol 'x' (previously declared at line 2)",
             ),
             (

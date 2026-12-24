@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp, TACOperand
 from src.ir.zara_tac_generator import ZaraTACGenerator
 from src.optimizer.cfg import build_cfg

@@ -1,11 +1,11 @@
 import unittest
 from pathlib import Path
 
-from lexer.lexer import Lexer
-from lexer.tokens import TokenType
-from parser.ast_nodes import ClassDecl, FuncDecl, VarDecl
-from parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.lexer.tokens import TokenType
+from src.parser.ast_nodes import ClassDecl, FuncDecl, VarDecl
+from src.parser.bottom_up import LRParser, build_zara_rules, generate_slr_tables
+from src.parser.recursive_descent import Parser
 from src.ir.zara_tac_generator import ZaraTACGenerator
 from src.semantic.errors import (
     FunctionValidationError,
