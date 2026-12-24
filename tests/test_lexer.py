@@ -1,11 +1,7 @@
-
 import unittest
-
-from src.lexer.lexer import Lexer, LexicalError
-from src.lexer.tokens import TokenType
 from src.errors.error_reporter import ErrorReporter
-
-
+from src.lexer.tokens import TokenType
+from src.lexer.lexer import Lexer, LexicalError
 class TestLexer(unittest.TestCase):
 
     def test_all_keywords(self):
@@ -147,6 +143,46 @@ class TestLexer(unittest.TestCase):
     def test_unterminated_block_comment(self):
         with self.assertRaises(LexicalError):
             Lexer("int retries = 3; /* unfinished comment").tokenize()
+    def test_collects_multiple_illegal_character_errors(self):
+        reporter = ErrorReporter()
+
+        tokens = Lexer(
+            "int @amount; float $price;",
+            reporter,
+        ).tokenize()
+
+        self.assertEqual(reporter.error_count, 2)
+
+        messages = reporter.format_all()
+        self.assertIn("@", messages)
+        self.assertIn("$", messages)
+
+        lexemes = [t.lexeme for t in tokens]
+        self.assertIn("amount", lexemes)
+        self.assertIn("price", lexemes)
+
+    def test_collects_multiple_different_lexical_errors(self):
+        reporter = ErrorReporter()
+
+        source = (
+            'int age = 3.14.15;\n'
+            'string name = "unfinished\n'
+            'float price = 12x;\n'
+            'int @count;'
+        )
+
+        tokens = Lexer(source, reporter).tokenize()
+
+        self.assertGreaterEqual(reporter.error_count, 3)
+
+        messages = reporter.format_all()
+        self.assertIn("Malformed number literal", messages)
+        self.assertIn("Unterminated string literal", messages)
+        self.assertIn("Illegal character", messages)
+
+        self.assertEqual(tokens[-1].type, TokenType.EOF)
+        self.assertIn("price", [t.lexeme for t in tokens])
+        self.assertIn("count", [t.lexeme for t in tokens])
 
 
 class TestLexerWhitespaceAndComments(unittest.TestCase):

@@ -1,9 +1,8 @@
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
-
-from src.lexer.tokens import Token, TokenType
-from src.parser.ast_nodes import (
+from lexer.tokens import Token, TokenType
+from parser.ast_nodes import(
     AssignStmt,
     BinaryExpr,
     Block,
