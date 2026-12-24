@@ -1,10 +1,13 @@
-
 """Class information and inheritance lookup."""
 
 from dataclasses import dataclass, field
 
 from src.parser.ast_nodes import ClassDecl, FuncDecl, VarDecl
-from src.semantic.errors import SemanticError
+from src.semantic.errors import (
+    CyclicInheritanceError,
+    InvalidOverrideError,
+    UnknownParentClassError,
+)
 
 
 @dataclass
@@ -13,6 +16,10 @@ class ClassInfo:
     parent: str | None
     fields: dict = field(default_factory=dict)
     methods: dict = field(default_factory=dict)
+    line: int = 1
+    column: int | None = None
+    parent_line: int | None = None
+    parent_column: int | None = None
 
 
 class ClassTable:
@@ -34,31 +41,51 @@ class ClassTable:
                 m.name.lexeme: m for m in declaration.members
                 if isinstance(m, FuncDecl)
             },
+            line=declaration.name.line,
+            column=declaration.name.column,
+            parent_line=declaration.parent.line if declaration.parent else None,
+            parent_column=declaration.parent.column if declaration.parent else None,
         )
 
-    def validate(self):
+    def validate(self, errors: list | None = None):
+        """Check parents, cycles and overrides.
+
+        Without `errors` the first problem is raised.  With a list, every
+        problem is appended and the table is repaired (a bad parent link is
+        dropped) so later lookups can never loop or fail.
+        """
+
+        def report(error):
+            if errors is None:
+                raise error
+            errors.append(error)
+
         for info in self.classes.values():
             if info.parent and info.parent not in self.classes:
-                raise SemanticError(
-                    f"Unknown parent class '{info.parent}'", 1
-                )
+                report(UnknownParentClassError(
+                    info.parent,
+                    info.parent_line or info.line,
+                    info.parent_column if info.parent_line else info.column,
+                ))
+                info.parent = None
+                continue
 
             visited = {info.name}
             parent = info.parent
 
             while parent:
                 if parent in visited:
-                    raise SemanticError(
-                        f"Cyclic inheritance involving '{info.name}'", 1
-                    )
+                    report(CyclicInheritanceError(info.name, info.line, info.column))
+                    info.parent = None
+                    break
                 visited.add(parent)
-                parent = self.classes[parent].parent
+                parent_info = self.classes.get(parent)
+                parent = parent_info.parent if parent_info else None
 
         for info in self.classes.values():
             if not info.parent:
                 continue
 
-            parent = self.classes[info.parent]
             for method_name, method in info.methods.items():
                 inherited = self.lookup_method(info.parent, method_name)
                 if inherited:
@@ -71,15 +98,19 @@ class ClassTable:
                     )
                     if (child_types != parent_types or
                             method.return_type.lexeme != parent_method.return_type.lexeme):
-                        raise SemanticError(
-                            f"Invalid override of method '{method_name}' "
-                            f"in class '{info.name}'",
+                        report(InvalidOverrideError(
+                            method_name,
                             method.name.line,
-                        )
+                            method.name.column,
+                            class_name=info.name,
+                            detail=f"signature differs from '{inherited[0]}.{method_name}'",
+                        ))
 
     def lookup_field(self, class_name, field_name):
         while class_name:
-            info = self.classes[class_name]
+            info = self.classes.get(class_name)
+            if info is None:
+                return None
             if field_name in info.fields:
                 return info.fields[field_name]
             class_name = info.parent
@@ -87,7 +118,9 @@ class ClassTable:
 
     def lookup_method(self, class_name, method_name):
         while class_name:
-            info = self.classes[class_name]
+            info = self.classes.get(class_name)
+            if info is None:
+                return None
             if method_name in info.methods:
                 return class_name, info.methods[method_name]
             class_name = info.parent

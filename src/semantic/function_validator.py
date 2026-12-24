@@ -148,7 +148,11 @@ class FunctionValidator:
 
     @staticmethod
     def _is_compatible(expected: str, actual: str) -> bool:
-        return expected == actual or (expected == "float" and actual == "integer")
+            return (
+            expected == actual
+            or (expected == "float" and actual == "integer")
+            or "unknown" in (expected, actual)
+        )
 
     @staticmethod
     def _normalize_type(type_name: str) -> str:

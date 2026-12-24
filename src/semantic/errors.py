@@ -90,17 +90,37 @@ class CyclicInheritanceError(SemanticError):
         )
 
 
+class UnknownParentClassError(SemanticError):
+    def __init__(self, name: str, line: int, column: Optional[int] = None):
+        self.name = name
+        super().__init__(f"Unknown parent class '{name}'", line, column)
+
+
 class InvalidOverrideError(SemanticError):
-    def __init__(self, method_name: str, line: int, column: Optional[int] = None):
+    def __init__(
+        self,
+        method_name: str,
+        line: int,
+        column: Optional[int] = None,
+        class_name: Optional[str] = None,
+        detail: Optional[str] = None,
+    ):
         self.method_name = method_name
-        super().__init__(
-            f"Invalid override of method '{method_name}'",
-            line,
-            column,
-        )
+        self.class_name = class_name
+
+        message = f"Invalid override of method '{method_name}'"
+        if class_name:
+            message += f" in class '{class_name}'"
+        if detail:
+            message += f": {detail}"
+
+        super().__init__(message, line, column)
 
 
-class InvalidMemberAccessError(SemanticError):
+class InvalidMemberAccessError(UndeclaredSymbolError):
+    """Missing field or method (also an UndeclaredSymbolError for callers
+    that only care that a name could not be resolved)."""
+
     def __init__(
         self,
         member_name: str,
@@ -108,10 +128,12 @@ class InvalidMemberAccessError(SemanticError):
         line: int,
         column: Optional[int] = None,
     ):
+        self.name = member_name
         self.member_name = member_name
         self.class_name = class_name
 
-        super().__init__(
+        SemanticError.__init__(
+            self,
             f"Class '{class_name}' has no accessible member '{member_name}'",
             line,
             column,
