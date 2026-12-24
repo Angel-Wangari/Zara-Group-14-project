@@ -2,8 +2,12 @@ from typing import Optional
 
 from src.lexer.tokens import Token
 from src.parser.ast_nodes import AssignStmt, CallExpr, IndexExpr, MemberExpr, Node, VariableExpr
-from src.semantic.errors import TypeMismatchError, UndeclaredSymbolError
-from src.semantic.type_checker import SemanticAnalyzer
+from src.semantic.errors import (
+    InvalidMemberAccessError,
+    TypeMismatchError,
+    UndeclaredSymbolError,
+)
+from src.semantic.type_checker import ERROR_TYPE, SemanticAnalyzer
 from src.symbol_table.symbol import Symbol
 
 
@@ -34,22 +38,42 @@ class ExtendedSemanticAnalyzer(SemanticAnalyzer):
         return None
 
     def _infer_call_type(self, node: CallExpr) -> str:
+        if not isinstance(node.callee, (VariableExpr, MemberExpr)):
+            return super()._infer_call_type(node)
+
+        # Arguments first: mistakes inside them are reported even when the
+        # call target is wrong.
+        argument_types = [self._infer_type(argument) for argument in node.arguments]
+
         if isinstance(node.callee, VariableExpr):
             name = node.callee.name
             signature = self._find_signature(name, self._current_class)
             if signature is None:
                 signature = self.function_validator.lookup(name, None)
-        elif isinstance(node.callee, MemberExpr):
-            name = node.callee.member.lexeme
-            signature = self._find_signature(name, self._infer_type(node.callee.obj))
+            if signature is None:
+                raise UndeclaredSymbolError(name, node.token.line, node.token.column)
         else:
-            return super()._infer_call_type(node)
+            name = node.callee.member.lexeme
+            owner = self._infer_type(node.callee.obj)
+            if owner == ERROR_TYPE:
+                return ERROR_TYPE
+            if owner not in self.class_table.classes:
+                raise TypeMismatchError(
+                    "a class instance",
+                    owner,
+                    node.callee.member.line,
+                    node.callee.member.column,
+                    context=f"call to method '{name}'",
+                )
+            signature = self._find_signature(name, owner)
+            if signature is None:
+                raise InvalidMemberAccessError(
+                    name, owner, node.callee.member.line, node.callee.member.column
+                )
 
-        if signature is None:
-            raise UndeclaredSymbolError(name, node.token.line, node.token.column)
-        argument_types = [self._infer_type(argument) for argument in node.arguments]
-        self.function_validator.validate_call(
-            signature, argument_types, node.token.line, node.token.column
+        self._guard(
+            self.function_validator.validate_call,
+            signature, argument_types, node.token.line, node.token.column,
         )
         return signature.return_type
 
