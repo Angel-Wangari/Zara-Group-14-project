@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass, field
 
-from parser.ast_nodes import ClassDecl, FuncDecl, VarDecl
+from src.parser.ast_nodes import ClassDecl, FuncDecl, VarDecl
 from src.semantic.errors import SemanticError
 
 

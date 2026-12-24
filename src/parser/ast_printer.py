@@ -1,8 +1,8 @@
 from dataclasses import fields, is_dataclass
 from typing import Any
 
-from lexer.tokens import Token
-from parser.ast_nodes import Node
+from src.lexer.tokens import Token
+from src.parser.ast_nodes import Node
 
 
 def format_ast(node: Any, indent: int = 0) -> str:

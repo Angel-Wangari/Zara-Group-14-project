@@ -1,6 +1,6 @@
 from typing import List
 
-from parser.ast_nodes import ClassDecl
+from src.parser.ast_nodes import ClassDecl
 from src.oop.class_table import ClassTable
 
 

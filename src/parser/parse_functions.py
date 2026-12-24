@@ -1,9 +1,9 @@
 
 from typing import List
 
-from lexer.tokens import TokenType
-from parser.ast_nodes import FuncDecl, Param
-from parser.expr_assign import ParseError
+from src.lexer.tokens import TokenType
+from src.parser.ast_nodes import FuncDecl, Param
+from src.parser.expr_assign import ParseError
 
 
 def parse_function(parser) -> FuncDecl:

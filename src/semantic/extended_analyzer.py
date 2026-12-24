@@ -1,7 +1,7 @@
 from typing import Optional
 
-from lexer.tokens import Token
-from parser.ast_nodes import AssignStmt, CallExpr, IndexExpr, MemberExpr, Node, VariableExpr
+from src.lexer.tokens import Token
+from src.parser.ast_nodes import AssignStmt, CallExpr, IndexExpr, MemberExpr, Node, VariableExpr
 from src.semantic.errors import TypeMismatchError, UndeclaredSymbolError
 from src.semantic.type_checker import SemanticAnalyzer
 from src.symbol_table.symbol import Symbol

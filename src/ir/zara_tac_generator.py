@@ -4,7 +4,7 @@ Combines the team's expression/assignment and control-flow visitors with the
 base generator's function, call, return, class and method handling.
 """
 
-from parser.ast_nodes import MemberExpr, NewExpr, VariableExpr
+from src.parser.ast_nodes import MemberExpr, NewExpr, VariableExpr
 from src.ir.control_flow_tac import ControlFlowTACMixin
 from src.ir.expression_tac import ExpressionTACMixin
 from src.ir.tac_generator import OperandKind, TACGenerator, TACOp, TACOperand

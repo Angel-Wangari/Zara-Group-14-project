@@ -1,9 +1,9 @@
 from typing import List, Optional
-from parser.error_recovery import PanicModeRecovery
-from parser.parse_functions import parse_function
+from src.parser.error_recovery import PanicModeRecovery
+from src.parser.parse_functions import parse_function
 
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import (
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import (
     AssignStmt,
     Block,
     CallExpr,
@@ -29,7 +29,7 @@ from parser.ast_nodes import (
     VarDecl,
     VariableExpr,
 )
-from parser.expr_assign import ExprAssignParser, ParseError
+from src.parser.expr_assign import ExprAssignParser, ParseError
 
 TYPE_TOKENS = (
     TokenType.INT,

@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import List, Optional, Union
 
-from lexer.tokens import Token
+from src.lexer.tokens import Token
 
 
 class Node:

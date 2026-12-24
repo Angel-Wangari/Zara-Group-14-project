@@ -6,7 +6,7 @@ Builds on `src.translation.sdt.SDTTranslator` without modifying it.
 
 from typing import List, Optional, Set
 
-from parser.ast_nodes import AssignStmt, BinaryExpr, IndexExpr, Node, UnaryExpr, VariableExpr
+from src.parser.ast_nodes import AssignStmt, BinaryExpr, IndexExpr, Node, UnaryExpr, VariableExpr
 from src.semantic.errors import UndeclaredSymbolError
 from src.symbol_table.symbol import DataType, Symbol
 from src.translation.attributes import SynthesizedAttributes

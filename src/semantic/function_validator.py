@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from parser.ast_nodes import Block, DoWhileStmt, FuncDecl, IfStmt, ReturnStmt
+from src.parser.ast_nodes import Block, DoWhileStmt, FuncDecl, IfStmt, ReturnStmt
 from src.semantic.errors import (
     FunctionValidationError,
     RedeclarationError,

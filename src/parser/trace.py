@@ -2,7 +2,7 @@
 
 from typing import List
 
-from parser.bottom_up import BottomUpParseError, LRParser
+from src.parser.bottom_up import BottomUpParseError, LRParser
 
 LOOKAHEAD_SHOWN = 4
 
