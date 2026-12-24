@@ -1,0 +1,6 @@
+func void main() {
+    int a = 10 @ 2;
+    float bad_pi = 3.14.15;
+    string greeting = "hello world;
+    int $cash = 5;
+}
