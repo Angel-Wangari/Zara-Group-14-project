@@ -1,0 +1,7 @@
+func void main() {
+    int bad = 42 @ 3;
+    int x = 10
+    int y = x - "oops";
+    int z = missing_name;
+    string s = "unterminated;
+}

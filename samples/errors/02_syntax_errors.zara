@@ -1,0 +1,10 @@
+func int broken(int x {
+    int a = 5
+    if (a > 0 {
+        a = a - 1;
+    }
+    for (int i = 3; i > 0 i = i - 1) {
+        a = a - i;
+    }
+    return a;
+}
