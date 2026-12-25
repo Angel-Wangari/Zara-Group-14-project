@@ -41,6 +41,57 @@ Install the test runner:
 python -m pip install pytest
 ```
 
+### Setup and run on Linux
+
+From a Debian/Ubuntu-based distribution, install Python and the virtual
+environment tools first:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-pip
+```
+
+On Fedora/RHEL-based distributions, use:
+
+```bash
+sudo dnf install python3 python3-pip
+```
+
+Clone the repository if needed, then change to the repository root:
+
+```bash
+git clone https://github.com/Mystique-cmd/Zara-Group-14-project.git
+cd Zara-Group-14-project
+```
+
+Create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install pytest
+```
+
+Run the test suite:
+
+```bash
+python -m pytest
+```
+
+Run the compiler with a sample Zara program:
+
+```bash
+python -m src.main samples/valid/week08_optimizations.zara
+```
+
+To keep the virtual environment active only for each shell session, repeat
+`source .venv/bin/activate` when opening a new terminal. Deactivate it with:
+
+```bash
+deactivate
+```
+
 ## Compile a Zara program
 
 Run the compiler from the repository root with either form:
