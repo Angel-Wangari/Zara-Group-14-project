@@ -13,12 +13,7 @@ class SportsCar extends Vehicle {
 }
 
 func void main() {
-    array scores[3];
-    scores[0] = 10;
-    scores[1] = 20;
-    int first = scores[0];
-
-    stack history;
+    int first = 10;
     SportsCar car = new SportsCar();
     car.start();
     car.boost(first);
