@@ -1,18 +1,16 @@
 // Week 4 Sample: Arithmetic Expressions in Zara
-func int compute_arithmetic(int a, int b) {
-    int sum = a + b;
+func float compute_arithmetic(int a, int b) {
     int diff = a - b;
     int prod = a * b;
-    int quot = a / b;
-    int rem = a % b;
-    int prec = a + b * 2 - (a / 2);
-    int neg = -a + +b;
-    float f = 3.5 * 2.0 + 1.0;
+    float quot = a / b;
+    float prec = a - b * 2 - (a / 2);
+    int neg = (0 - a) - (0 - b);
+    int scaled = 7 * 2 - 1;
 
-    return prec + sum - diff + prod + quot + rem + neg;
+    return prec - diff - prod - quot - neg - scaled;
 }
 
 func void main() {
-    int result = compute_arithmetic(10, 3);
-    int x = (1 + 2) * (3 + 4) - 5;
+    float result = compute_arithmetic(10, 3);
+    int x = (1 - 2) * (3 - 4) - 5;
 }
