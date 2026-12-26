@@ -1,5 +1,5 @@
 func float evaluate_expression(int a, int b, int c, int d) {
-    float result = (a - b * c) / (d - a) - (b - c) * 0.5;
+    float result = (a - b * c) / (d - a) - (b - c) * 2;
     return result;
 }
 
