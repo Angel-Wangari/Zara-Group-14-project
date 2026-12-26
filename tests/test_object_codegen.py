@@ -2,8 +2,8 @@ import re
 import unittest
 from pathlib import Path
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.codegen.tac_codegen import TACCodeGenerator
 from src.ir.tac_generator import OperandKind, TACInstruction, TACOp, TACOperand
 from src.ir.zara_tac_generator import ZaraTACGenerator

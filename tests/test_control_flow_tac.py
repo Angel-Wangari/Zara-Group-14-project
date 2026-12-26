@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.ir.control_flow_tac import ControlFlowTACGenerator
 from src.ir.tac_generator import TACOp
 

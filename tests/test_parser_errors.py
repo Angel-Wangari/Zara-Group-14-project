@@ -1,6 +1,6 @@
 
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 
 
 def parse_source(source):

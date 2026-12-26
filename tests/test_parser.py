@@ -1,7 +1,7 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.ast_nodes import (
+from src.lexer.lexer import Lexer
+from src.parser.ast_nodes import (
     AssignStmt,
     BinaryExpr,
     Block,
@@ -23,9 +23,9 @@ from parser.ast_nodes import (
     ReturnStmt,
     VarDecl,
 )
-from parser.expr_assign import ParseError
-from parser.recursive_descent import Parser
-from parser.ast_printer import format_ast
+from src.parser.expr_assign import ParseError
+from src.parser.recursive_descent import Parser
+from src.parser.ast_printer import format_ast
 
 
 def make_parser(code: str) -> Parser:

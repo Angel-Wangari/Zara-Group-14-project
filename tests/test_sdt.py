@@ -1,8 +1,8 @@
 import unittest
 
-from lexer.lexer import Lexer
-from parser.ast_nodes import Program
-from parser.recursive_descent import Parser
+from src.lexer.lexer import Lexer
+from src.parser.ast_nodes import Program
+from src.parser.recursive_descent import Parser
 from src.translation.sdt import SDTTranslator
 
 

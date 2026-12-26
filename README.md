@@ -1,66 +1,136 @@
-- Gaitho Hillary C026-01-0801/2024
-- Gladys Thuo C026-01-2342/2024
-- Michelle Barongo C026-01-0731/2024
-- Angel Wangari C026-01-2622/2024
-- Melisa Mugure C026-01-0782/2024
+# Zara Compiler
 
-## Project Structure
+Zara is a small statically typed, imperative, object-oriented language. This
+repository contains its compiler, sample programs, and tests. The compiler
+pipeline is:
 
 ```text
-Zara-Compiler-2026-GroupX/
-├── README.md                  # members, reg numbers, roles, setup, run instructions, features
-├── CONTRIBUTIONS.md           # per-member work record (required for submission)
-├── docs/
-│   ├── technical_report.md    # architecture, implementation, testing, challenges
-│   ├── grammar.md             # Zara grammar (BNF/EBNF), shared by every phase
-│   ├── weekly_progress/
-│   │   └── Week1_Report.md    # Week 1 symbol table and scope report
-│   └── architecture.png       # pipeline diagram for the video (planned)
-├── src/
-│   ├── main.py                # driver: runs all phases in order
-│   ├── symbol_table/          # Week 1
-│   │   ├── symbol.py
-│   │   ├── symbol_table.py
-│   │   ├── display.py
-│   │   ├── demo_week1.py
-│   │   └── README.md
-│   ├── lexer/                 # Week 2
-│   │   ├── tokens.py          # token types + regex patterns
-│   │   └── lexer.py
-│   ├── parser/
-│   │   ├── ast_nodes.py       # AST classes, shared by later phases
-│   │   ├── recursive_descent.py   # Week 3
-│   │   └── bottom_up.py           # Week 4 (shift-reduce/LR)
-│   ├── semantic/              # Week 5
-│   │   ├── type_checker.py
-│   │   └── scope_manager.py
-│   ├── translation/           # Week 6 (syntax-directed translation)
-│   │   └── sdt.py
-│   ├── ir/                    # Week 7
-│   │   └── tac_generator.py
-│   ├── optimizer/             # Week 8
-│   │   ├── constant_folding.py
-│   │   ├── dead_code.py
-│   │   └── loop_invariant.py
-│   ├── oop/                   # Week 9 (class table, inheritance, method resolution)
-│   │   └── class_table.py
-│   ├── codegen/               # Week 10
-│   │   └── assembly_gen.py
-│   └── errors/                # Week 11
-│       ├── error_reporter.py
-│       └── recovery.py
-├── tests/
-│   ├── test_symbol_table.py
-│   ├── test_lexer.py
-│   ├── test_parser.py
-│   ├── test_semantic.py
-│   ├── test_tac.py
-│   ├── test_optimizer.py
-│   ├── test_oop.py
-│   ├── test_codegen.py
-│   └── test_errors.py
-├── samples/
-│   ├── valid/                 # programs that compile successfully (.zara)
-│   └── invalid/               # lexical, syntax and semantic error programs
-└── .gitignore
+Lexer → Parser → Semantic Analysis → SDT/TAC → Optimizer → Codegen
+```
+
+See [the language grammar](docs/grammar.md) for syntax details and
+[the target ISA notes](docs/Target_ISA.md) for assembly conventions.
+
+## Requirements
+
+- Python 3.10 or newer
+- `pytest` to run the test suite
+
+The compiler uses only the Python standard library; no runtime packages need
+to be installed. There is no package build step.
+
+## Setup
+
+From the repository root, create and activate a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows PowerShell, activate it with:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Install the test runner:
+
+```bash
+python -m pip install pytest
+```
+
+## Compile a Zara program
+
+Run the compiler from the repository root with either form:
+
+```bash
+python -m src.main samples/valid/week08_optimizations.zara
+# Or:
+python src/main.py samples/valid/week08_optimizations.zara
+```
+
+By default, the compiler prints the AST, SDT output, unoptimized and optimized
+three-address code (TAC), and an assembly summary. It writes assembly beside
+the input file using the same name and an `.asm` extension.
+
+For example, print tokens and the full generated assembly, and write assembly
+to a chosen path:
+
+```bash
+python -m src.main samples/valid/week08_optimizations.zara \
+  --tokens --print-assembly --output-asm build/week08.asm
+```
+
+Available options:
+
+| Option | Purpose |
+| --- | --- |
+| `--parser topdown` | Use the default recursive-descent parser. |
+| `--parser bottomup` | Use the bottom-up SLR parser. |
+| `--trace` | With the bottom-up parser, print its parse trace. |
+| `--tokens` | Print the token table. |
+| `--translation-trace` | Print synthesized SDT attributes. |
+| `--classes` | Print class hierarchy, layouts, and method lookup details. |
+| `--no-optimize` | Skip TAC optimization. |
+| `--no-codegen` | Stop after TAC optimization; do not write assembly. |
+| `--output-asm PATH` | Choose where the `.asm` file is written. |
+| `--print-assembly` (`--assembly`) | Print the complete generated assembly. |
+| `--asm-trace` | Print a numbered assembly instruction trace. |
+
+The compiler prints a success or failure summary and exits with status `0` on
+success and nonzero on errors. Unsupported backend operations are reported as
+code-generation errors rather than silently producing incomplete assembly. Use
+`--no-codegen` when you want to inspect front-end, semantic, or TAC output
+without requiring assembly generation.
+
+## Supported Zara features
+
+- **Types and declarations:** `int`, `float`, `string`, user-defined class
+  types, arrays, and stacks; global and local variables.
+- **Expressions and statements:** literals, variables, arithmetic and
+  comparisons, assignment, function/method calls, field and array access,
+  `if`/`else`, `for`, `do`/`while`, and `return`.
+- **Functions and semantics:** typed parameters and return values, scoped
+  declarations, type checking, argument validation, and diagnostics for
+  undeclared names and invalid operations.
+- **Object-oriented programming:** classes, fields, methods, single
+  inheritance, member validation, object layout, and virtual method dispatch.
+- **Compiler intermediate representations:** syntax-directed translation and
+  three-address code generation.
+- **Optimization:** constant folding, dead-code elimination, and
+  loop-invariant code motion.
+- **Target code:** generated and verified assembly for supported TAC
+  operations, including function calls, control flow, and class objects.
+- **Error handling:** lexical and syntax diagnostics, parser recovery, and
+  semantic error reporting.
+
+### Current implementation limits
+
+The parser, semantic analyzer, TAC, and code generator do not support every
+construct to the same extent. In particular, array allocation (`ARRAY_ALLOC`)
+and float/string constants are not currently supported by assembly generation.
+The lexer/parser operator set is also smaller than that of a general-purpose
+language; consult [the grammar](docs/grammar.md) for the implemented syntax.
+These programs can still be inspected through earlier compiler phases with
+`--no-codegen`.
+
+## Run the tests
+
+With the virtual environment active:
+
+```bash
+pytest
+```
+
+## Repository layout
+
+```text
+src/                 Compiler phases and command-line driver
+tests/               Unit and integration tests
+samples/valid/       Example Zara programs
+samples/invalid/     Programs containing expected errors
+samples/errors/      Multi-phase error and recovery examples
+docs/                Grammar, architecture, and phase specifications
 ```

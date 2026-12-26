@@ -1,9 +1,9 @@
 import unittest
 
-from lexer.tokens import Token, TokenType
-from parser.ast_nodes import AssignStmt, BinaryExpr, VariableExpr
-from lexer.lexer import Lexer
-from parser.recursive_descent import Parser
+from src.lexer.tokens import Token, TokenType
+from src.parser.ast_nodes import AssignStmt, BinaryExpr, VariableExpr
+from src.lexer.lexer import Lexer
+from src.parser.recursive_descent import Parser
 from src.semantic.errors import UndeclaredSymbolError
 from src.semantic.scope_manager import ScopeManager
 from src.symbol_table.symbol import DataType, Kind, Symbol

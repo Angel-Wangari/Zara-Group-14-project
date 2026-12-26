@@ -2,6 +2,8 @@ import argparse
 import sys
 from pathlib import Path
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.codegen.tac_codegen import TACCodeGenerator
 from src.codegen.verifier import format_instruction_trace, verify_assembly
@@ -133,6 +135,10 @@ def build_arg_parser():
     )
     cli.add_argument("--tokens", action="store_true", help="also print the token table")
     cli.add_argument(
+        "--print-assembly", "--assembly", action="store_true",
+        help="print the complete generated assembly to stdout",
+    )
+    cli.add_argument(
         "--no-optimize", action="store_true",
         help="skip TAC optimization passes",
     )
@@ -162,18 +168,25 @@ def print_tokens(tokens, file_path):
     print(LINE)
 
 
+def print_compilation_summary(error_count):
+    status = "succeeded" if error_count == 0 else "failed"
+    print(f"\nCompilation {status}: {error_count} error(s).")
+
+
 def main(argv=None):
     args = build_arg_parser().parse_args(argv)
     file_path = Path(args.source_file)
 
     if not file_path.exists():
         print(f"Error: File '{file_path}' not found.")
+        print_compilation_summary(1)
         return 1
 
     try:
         source = file_path.read_text(encoding="utf-8")
     except OSError as error:
         print(f"Error reading file: {error}")
+        print_compilation_summary(1)
         return 1
 
     reporter = ErrorReporter()
@@ -191,6 +204,7 @@ def main(argv=None):
     if reporter.has_errors():
         print("\nLexical errors:")
         reporter.print_all()
+        print_compilation_summary(reporter.error_count)
         return 1
 
     print("\nLexical analysis completed.")
@@ -209,10 +223,12 @@ def main(argv=None):
         else:
             for error in errors:
                 print(f"  {error}")
+        print_compilation_summary(max(reporter.error_count, len(errors)))
         return 1
 
     if ast is None:
         print("Syntax analysis did not produce an AST.")
+        print_compilation_summary(max(reporter.error_count, 1))
         return 1
 
     print_ast(ast)
@@ -224,6 +240,7 @@ def main(argv=None):
     if not run_semantic_analysis(ast, reporter):
         print("Semantic errors:")
         reporter.print_all()
+        print_compilation_summary(max(reporter.error_count, 1))
         return 1
     print("Semantic analysis completed (0 errors).")
 
@@ -262,6 +279,7 @@ def main(argv=None):
             opt_result = optimize_tac(tac_instructions)
         except OptimizerError as error:
             print(f"Optimization error: {error}")
+            print_compilation_summary(reporter.error_count + 1)
             return 1
         print(opt_result.summary() or "(no passes run)")
         print(f"Completed in {opt_result.iterations} iteration(s).")
@@ -280,12 +298,29 @@ def main(argv=None):
         print(f"\nTarget Assembly Code Generation: {file_path}")
         print(LINE)
         codegen = TACCodeGenerator(class_table=class_table)
-        asm_items = codegen.generate(final_tac)
+        try:
+            asm_items = codegen.generate(final_tac)
+        except (NotImplementedError, OSError, TypeError, ValueError) as error:
+            print(f"Code generation error: {error}")
+            print_compilation_summary(reporter.error_count + 1)
+            return 1
+
         asm_text = "\n".join(str(item) for item in asm_items) + "\n"
 
         asm_path = args.output_asm if args.output_asm else file_path.with_suffix(".asm")
-        asm_path.parent.mkdir(parents=True, exist_ok=True)
-        asm_path.write_text(asm_text, encoding="utf-8")
+        try:
+            asm_path.parent.mkdir(parents=True, exist_ok=True)
+            asm_path.write_text(asm_text, encoding="utf-8")
+        except OSError as error:
+            print(f"Error writing assembly file '{asm_path}': {error}")
+            print_compilation_summary(reporter.error_count + 1)
+            return 1
+
+        if args.print_assembly:
+            print("\nGenerated Assembly:")
+            print(LINE)
+            print(asm_text, end="")
+            print(LINE)
 
         print(build_asm_summary(source, final_tac, asm_items))
         print(f"\nSaved assembly to: {asm_path}")
@@ -297,8 +332,10 @@ def main(argv=None):
             print(format_instruction_trace(asm_text))
 
         if not report.ok:
+            print_compilation_summary(reporter.error_count + 1)
             return 1
 
+    print_compilation_summary(reporter.error_count)
     return 0
 
 

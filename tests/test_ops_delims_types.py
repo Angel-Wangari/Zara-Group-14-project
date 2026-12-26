@@ -1,8 +1,8 @@
 import unittest
 
-from lexer.lexer import Lexer
-from lexer.ops_delims_types import match_data_type, match_delimiter, match_operator
-from lexer.tokens import TokenType
+from src.lexer.lexer import Lexer
+from src.lexer.ops_delims_types import match_data_type, match_delimiter, match_operator
+from src.lexer.tokens import TokenType
 
 
 class TestOpsDelimsAndDataTypes(unittest.TestCase):

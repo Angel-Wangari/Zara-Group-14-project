@@ -1,8 +1,8 @@
 import unittest
 
-from lexer.lexer import Lexer
-from lexer.tokens import TokenType
-from parser.expr_assign import (
+from src.lexer.lexer import Lexer
+from src.lexer.tokens import TokenType
+from src.parser.expr_assign import (
     AssignStmt,
     BinaryExpr,
     ExprAssignParser,
