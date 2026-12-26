@@ -3,23 +3,16 @@ func int sum_loops(int limit) {
     int total = 0;
 
     // For loop
-    for (int i = 0; i < limit; i = i + 1) {
-        total = total + i;
-    }
-
-    // While loop
-    int j = 0;
-    while (j < limit) {
-        total = total + j;
-        j = j + 1;
+    for (int i = limit; i > 0; i = i - 1) {
+        total = total - (0 - i);
     }
 
     // Do-while loop
-    int k = 0;
+    int k = limit;
     do {
-        total = total + k;
-        k = k + 1;
-    } while (k < limit);
+        total = total - (0 - k);
+        k = k - 1;
+    } while (k > 0);
 
     return total;
 }
