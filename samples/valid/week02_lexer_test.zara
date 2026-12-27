@@ -4,22 +4,15 @@
    operators, delimiters and comments.
 */
 
-// Primitive data types
 int studentCount = 25;
-float averageScore = 87.5;
+float averageScore;
 string university = "Dedan Kimathi University";
 
-# Collection types
-array marks[5];
-stack history;
-
-// Function and parameter declarations
-func float calculateAverage(float total, int count) {
-    float average = total / count;
-    return average;
+func int calculateDifference(int total, int count) {
+    int difference = total - count;
+    return difference;
 }
 
-// Class and inheritance
 class Student {
     int admissionNumber = 1001;
     string name = "Angel";
@@ -30,27 +23,22 @@ class Student {
 }
 
 class GraduateStudent extends Student {
-    float researchScore = 95.5;
+    int researchScore = 95;
 
-    func float getResearchScore() {
+    func int getResearchScore() {
         return researchScore;
     }
 }
 
-// Object creation
 func GraduateStudent createStudent() {
     return new GraduateStudent();
 }
 
-// Main function
 func void main() {
     int score = 80;
-    float bonus = 5.5;
     string status = "Passed";
 
     score = score - 5;
-    bonus = bonus * 2;
-    score = score / 2;
 
     if (score > 50) {
         status = "Good";
@@ -63,17 +51,15 @@ func void main() {
     } while (score > 60);
 
     for (int i = 10; i > 0; i = i - 2) {
-        marks[i] = score;
+        score = score - 1;
     }
-
-    marks[0] = 90;
 
     new Student().getAdmissionNumber();
     new GraduateStudent().getResearchScore();
 
-    int result = calculateAverage(100, 2);
+    int result = calculateDifference(100, 2);
 
-    if (result == 50) {
+    if (result == 98) {
         status = "Excellent";
     }
 
